@@ -53,9 +53,9 @@
 #' with tool confirmations skipped. It uses `pa` if the sandbox has it on its
 #' `PATH`, and otherwise downloads the
 #' [latest build](https://assistant.posit.co/downloads/tui/) once per R
-#' session. Builds
-#' change often, so to use the same one across sessions, install `pa` in your
-#' image:
+#' session. The build must support `-m inspect/anthropic` and accept prompts
+#' on standard input. To use the same build across sessions, install `pa`
+#' in your image:
 #'
 #' ```dockerfile
 #' FROM rocker/r-ver:4.5
@@ -65,6 +65,9 @@
 #'
 #' Inspect's default image has Python but not R, so evaluating Posit
 #' Assistant on R tasks needs an image with R, like the one above.
+#'
+#' Posit Assistant sees the model as `inspect`, so its prompt and tools may
+#' differ from those it uses when connected directly to the same model.
 #'
 #' The agent accepts `system_prompt`, `cwd`, `env`, and `user` in `...`.
 #' Posit Assistant has no option to extend its system prompt, so

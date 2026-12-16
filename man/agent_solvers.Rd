@@ -117,9 +117,9 @@ access by default, so install anything the agent needs in the image.
 with tool confirmations skipped. It uses \code{pa} if the sandbox has it on its
 \code{PATH}, and otherwise downloads the
 \href{https://assistant.posit.co/downloads/tui/}{latest build} once per R
-session. Builds
-change often, so to use the same one across sessions, install \code{pa} in your
-image:
+session. The build must support \verb{-m inspect/anthropic} and accept prompts
+on standard input. To use the same build across sessions, install \code{pa}
+in your image:
 
 \if{html}{\out{<div class="sourceCode dockerfile">}}\preformatted{FROM rocker/r-ver:4.5
 RUN apt-get update && apt-get install -y curl && \\
@@ -128,6 +128,9 @@ RUN apt-get update && apt-get install -y curl && \\
 
 Inspect's default image has Python but not R, so evaluating Posit
 Assistant on R tasks needs an image with R, like the one above.
+
+Posit Assistant sees the model as \code{inspect}, so its prompt and tools may
+differ from those it uses when connected directly to the same model.
 
 The agent accepts \code{system_prompt}, \code{cwd}, \code{env}, and \code{user} in \code{...}.
 Posit Assistant has no option to extend its system prompt, so

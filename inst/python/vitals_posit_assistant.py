@@ -1,6 +1,5 @@
 """Posit Assistant as an Inspect agent, backing vitals' `posit_assistant()`."""
 
-import json
 import re
 import shutil
 import tempfile
@@ -9,7 +8,7 @@ from pathlib import Path
 
 import anyio
 from inspect_ai.agent import Agent, AgentState, agent, sandbox_agent_bridge
-from inspect_ai.model import ChatMessageUser, get_model
+from inspect_ai.model import ChatMessageUser
 from inspect_ai.util import SandboxEnvironment, concurrency
 from inspect_ai.util import sandbox as sandbox_env
 
@@ -48,17 +47,14 @@ def posit_assistant(
                 m.text for m in state.messages if isinstance(m, ChatMessageUser)
             )
             result = await sbox.exec(
-                [pa, "--yolo", "-m", "anthropic/inspect", "--", prompt],
+                [pa, "--yolo", "-m", "inspect/anthropic"],
+                input=prompt,
                 cwd=agent_cwd,
                 user=user,
                 env={
-                    # the bridge ignores the key, but `pa` needs one to use the provider
-                    "ANTHROPIC_API_KEY": "sk-none",
-                    "POSIT_AI_PROVIDERS_ENFORCED": json.dumps(
-                        providers_config(bridge.port)
-                    ),
-                }
-                | (env or {}),
+                    "INSPECT_BRIDGE_URL": f"http://localhost:{bridge.port}",
+                    **(env or {}),
+                },
             )
             if not result.success:
                 raise RuntimeError(
@@ -77,49 +73,6 @@ def posit_assistant(
         return bridge.state
 
     return execute
-
-
-# Serve the bridge to `pa` as a custom Anthropic model named "inspect", which
-# the bridge routes to the eval's model
-def providers_config(port: int) -> dict:
-    model = {
-        "id": "inspect",
-        "name": "Inspect",
-        "maxContextLength": 200000,
-        "maxOutputTokens": 32000,
-        "supportsTools": True,
-        "supportsImages": True,
-        "supportsToolResultImages": True,
-        "supportsWebSearch": False,
-    }
-    family = model_family(get_model().name)
-    if family is not None:
-        model["family"] = family
-
-    return {
-        "version": 1,
-        "providers": {
-            "default": {"enabled": False},
-            "anthropic": {
-                "enabled": True,
-                "baseUrl": f"http://localhost:{port}/v1",
-                "models": {"discovery": "off", "custom": [model]},
-            },
-        },
-    }
-
-
-# Posit Assistant tailors its prompt and tools to the model family, which it
-# would otherwise infer from the model id with these same patterns
-def model_family(name: str) -> str | None:
-    name = name.lower()
-    if re.search(r"(^|[./:_-])claude[-.]", name):
-        return "claude"
-    if re.search(r"(^|[./:_-])gemini[-.]", name):
-        return "gemini"
-    if re.search(r"(^|[./:_-])(gpt-|o1[-.]|o3[-.]|o4[-.])", name):
-        return "gpt"
-    return None
 
 
 async def ensure_pa(sbox: SandboxEnvironment, user: str | None) -> str:

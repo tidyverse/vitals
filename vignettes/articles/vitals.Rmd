@@ -100,7 +100,7 @@ LLM evaluation with vitals happens in two main steps:
 #| eval: !expr identical(Sys.getenv("VITALS_SHOULD_EVAL"), "true")
 are_task <- Task$new(
   dataset = are,
-  solver = generate(chat_claude(model = "claude-3-7-sonnet-latest")),
+  solver = generate(chat_claude(model = "claude-sonnet-5-5")),
   scorer = model_graded_qa(partial_credit = TRUE),
   name = "An R Eval"
 )
@@ -131,7 +131,7 @@ After evaluation, the task contains information from the solving and scoring ste
 cat(are_task$get_samples()$result[1])
 ```
 
-The task also contains score information from the scoring step. We've used `model_graded_qa()` as our scorer, which uses another model to evaluate the quality of our solver's solutions against the reference solutions in the `target` column. `model_graded_qa()` is a model-graded scorer provided by the package. This step compares Claude's solutions against the reference solutions in the `target` column, assigning a score to each solution using another model. That score is either `I` (Incorrect) or `C` (Correct), though since we've set `partial_credit = TRUE`, the model can also choose to allot the response `P` (Partially Correct). vitals will use the same model that generated the final response as the model to score solutions.
+The scorer, `model_graded_qa()`, compares each response with the reference solution in `target`. It assigns `I` (incorrect) or `C` (correct), and since we set `partial_credit = TRUE`, it can also assign `P` (partially correct). By default, vitals uses the same model to solve and grade the task.
 
 Hold up, though—we're using an LLM to generate responses to questions, and then using the LLM to grade those responses?
 
@@ -165,7 +165,7 @@ if (identical(Sys.getenv("IN_PKGDOWN"), "true")) {
     style = "border-radius: 10px; box-shadow: 0 5px 10px rgba(0, 0, 0, 0.3);"
   )
 } else {
-  knitr::include_graphics("data/are_viewer.png")
+  knitr::include_graphics("data/vitals/are_viewer.png")
 }
 ```
 
@@ -195,13 +195,13 @@ Claude answered fully correctly in `r sum(are_task_data$score == "C")` out of `r
 * Would Claude do better if I allow it to "reason" briefly before answering?
 * Would Claude do better if I gave it tools that'd allow it to peruse documentation and/or run R code before answering? (See [`btw::btw_tools()`](https://posit-dev.github.io/btw/reference/btw_tools.html) if you're interested in this.)
 
-These questions can be explored by evaluating Tasks against different solvers and scorers. For example, to compare Claude's performance with OpenAI's GPT-4o, we just need to clone the object and then run `$eval()` with a different solver `chat`:
+These questions can be explored by evaluating Tasks against different solvers and scorers. For example, to compare Claude's performance with OpenAI's GPT 6.2 Sol, we just need to clone the object and then run `$eval()` with a different solver `chat`:
 
 ```{r}
 #| label: are-task-openai
 #| eval: !expr identical(Sys.getenv("VITALS_SHOULD_EVAL"), "true")
 are_task_openai <- are_task$clone()
-are_task_openai$eval(solver_chat = chat_openai(model = "gpt-4.1"))
+are_task_openai$eval(solver_chat = chat_openai(model = "gpt-6.2-sol"))
 ```
 
 ```{r}
@@ -214,13 +214,13 @@ if (should_eval) {
 
 Any arguments to solving or scoring functions can be passed directly to `$eval()`, allowing for quickly evaluating tasks across several parameterizations.
 
-Using this data, we can quickly juxtapose those evaluation results:
+Here each model grades its own responses, so a difference in scores could reflect differences in grading as well as in the answers. In the analysis vignette, we use the same grader for all models.
 
 ```{r}
 are_task_eval <-
   vitals_bind(are_task, are_task_openai) |>
   mutate(
-    task = if_else(task == "are_task", "Claude", "gpt-4.1")
+    task = if_else(task == "are_task", "Claude Sonnet 5.5", "GPT 6.2 Sol")
   ) |>
   rename(model = task)
 
@@ -241,7 +241,7 @@ are_task_eval |>
   scale_fill_brewer(breaks = rev, palette = "RdYlGn")
 ```
 
-Is this difference in performance just a result of noise, though? We can supply the scores to an ordinal regression model to answer this question.
+An ordinal regression summarizes the difference in grades. This simple model treats the responses as independent, even though the two models answered the same questions.
 
 ```{r}
 library(ordinal)
@@ -251,12 +251,7 @@ are_mod <- clm(score ~ model, data = are_task_eval)
 are_mod
 ```
 
-```{r}
-#| include: false
-grade_descriptor <- if (are_mod[["coefficients"]][3] > 0) "higher" else "lower"
-```
-
-The coefficient for `model == "gpt-4.1"` is `r round(are_mod[["coefficients"]][3], 3)`, indicating that GPT-4o tends to be associated with `r grade_descriptor` grades. If a 95% confidence interval for this coefficient contains zero, we can conclude that there is not sufficient evidence to reject the null hypothesis that the difference between GPT-4o and Claude's performance on this eval is zero at the 0.05 significance level.
+GPT 6.2 Sol received full credit on `r sum(are_task_eval$model == "GPT 6.2 Sol" & are_task_eval$score == "C")` questions, compared with `r sum(are_task_data$score == "C")` for Claude Sonnet 5.5. The coefficient for GPT 6.2 Sol is `r round(are_mod$beta, 3)`, corresponding to lower estimated odds of a higher grade. The 95% confidence interval includes zero, so these results are also consistent with no difference.
 
 ```{r}
 confint(are_mod)

@@ -121,14 +121,15 @@ With the documentation tools registered, I can ask Claude Sonnet 5.5 about vital
 ch$chat("How do custom solvers work in vitals?")
 ```
 
+Claude used btw to read the help pages for `Task`, `generate()`, and `agent_solvers`. Here's how it summarized what a solver needs to do:
 
-In my session, Claude reported a limitation before answering:
-
-> I couldn't open the vitals help pages or vignettes. The help lookups failed and the package has no vignettes. Below, the NEWS entries are what I confirmed. The rest is from memory of the package, so check it against `?Task` in your session.
-
-It went on to describe the role of a solver:
-
-> A solver is a function that the task calls on the dataset's `input` column. It runs your LLM, or any other code, and returns the responses for the scorer to grade.
+> A solver is a function passed to `Task$new(solver = ...)`. It has to meet these requirements:
+>
+> 1. **First argument:** a vector of `input`s, taken from `dataset$input`.
+> 2. **Return value:** a list with these elements:
+>    - `result`: a character vector of final responses, the same length as `inputs`.
+>    - `solver_chat`: a list of ellmer Chat objects, one per input, the same length as `inputs`.
+>    - `solver_metadata` (optional): per-input extra information, also the same length. It gets stored in the log.
 
 Will access to documentation help the models better answer questions in R? `are` is built from questions about base R and popular packages like dplyr and shiny, information about which is presumably baked into their weights.
 

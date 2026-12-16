@@ -337,8 +337,8 @@ test_that("inspect_model_string rejects providers Inspect can't serve", {
 
 test_that("ellmer_model_string maps Inspect provider prefixes", {
   expect_equal(
-    ellmer_model_string("google/gemini-2.5-pro"),
-    "google_gemini/gemini-2.5-pro"
+    ellmer_model_string("google/gemini-4-neon"),
+    "google_gemini/gemini-4-neon"
   )
   expect_equal(
     ellmer_model_string("anthropic/some-model"),

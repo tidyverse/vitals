@@ -51,7 +51,7 @@ test_that("vitals writes valid eval logs (basic, claude)", {
   tsk <- Task$new(
     dataset = simple_addition,
     solver = fixture_solver(ellmer::chat_anthropic(
-      model = "claude-sonnet-4-5",
+      model = "claude-sonnet-5-5",
       credentials = function() "fake-key"
     )),
     scorer = model_graded_qa(scorer_chat = mock_chat_template())
@@ -60,7 +60,7 @@ test_that("vitals writes valid eval logs (basic, claude)", {
   log_path <- tsk$log()
 
   log <- jsonlite::fromJSON(log_path, simplifyVector = FALSE)
-  expect_equal(log$eval$model, "anthropic/claude-sonnet-4-5")
+  expect_equal(log$eval$model, "anthropic/claude-sonnet-5-5")
   expect_valid_log(log_path)
 })
 
@@ -79,7 +79,7 @@ test_that("vitals writes valid eval logs (basic, gemini)", {
   tsk <- Task$new(
     dataset = simple_addition,
     solver = fixture_solver(ellmer::chat_google_gemini(
-      model = "gemini-2.5-flash",
+      model = "gemini-4-neon",
       credentials = function() "fake-key"
     )),
     scorer = model_graded_qa(scorer_chat = mock_chat_template())
@@ -88,7 +88,7 @@ test_that("vitals writes valid eval logs (basic, gemini)", {
   log_path <- tsk$log()
 
   log <- jsonlite::fromJSON(log_path, simplifyVector = FALSE)
-  expect_equal(log$eval$model, "google_gemini/gemini-2.5-flash")
+  expect_equal(log$eval$model, "google_gemini/gemini-4-neon")
   expect_valid_log(log_path)
 })
 

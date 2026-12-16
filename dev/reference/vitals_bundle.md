@@ -72,7 +72,7 @@ if (!identical(Sys.getenv("ANTHROPIC_API_KEY"), "")) {
 
   tsk <- Task$new(
     dataset = simple_addition,
-    solver = generate(chat_claude(model = "claude-sonnet-4-5-20250929")),
+    solver = generate(chat_claude(model = "claude-sonnet-5-5")),
     scorer = model_graded_qa()
   )
 
@@ -82,13 +82,10 @@ if (!identical(Sys.getenv("ANTHROPIC_API_KEY"), "")) {
   vitals_bundle(output_dir = output_dir, overwrite = TRUE)
 }
 #> ℹ Solving
-#> ✔ Solving [981ms]
+#> ✔ Solving [1.2s]
 #> 
 #> ℹ Scoring
-#> [working] (0 + 0) -> 1 -> 1 | ■■■■■■■■■■■■■■■■                  50%
-#> [working] (0 + 0) -> 0 -> 2 | ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■  100%
-#> ℹ Scoring
-#> ✔ Scoring [2.3s]
+#> ✔ Scoring [1s]
 #> 
-#> ✔ Bundle /tmp/RtmprljHfz created!
+#> ✔ Bundle /tmp/RtmpV9miwh created!
 ```

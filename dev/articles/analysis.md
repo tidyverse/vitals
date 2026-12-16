@@ -16,7 +16,7 @@ are_task <-
   dataset = are,
   solver = generate(),
   scorer = model_graded_qa(
-    scorer_chat = chat_claude(model = "claude-3-7-sonnet-latest"), 
+    scorer_chat = chat_claude(model = "claude-sonnet-5-5"),
     partial_credit = TRUE
   ),
   name = "An R Eval",
@@ -24,19 +24,25 @@ are_task <-
 )
 
 are_claude <- are_task$clone()
-are_claude$eval(solver_chat = chat_claude(model = "claude-sonnet-4-5"))
+are_claude$eval(solver_chat = chat_claude(model = "claude-sonnet-5-5"))
 
 are_gpt <- are_task$clone()
-are_gpt$eval(solver_chat = chat_openai(model = "gpt-4.1"))
+are_gpt$eval(solver_chat = chat_openai(model = "gpt-6.2-sol"))
 
 are_gemini <- are_task$clone()
-are_gemini$eval(solver_chat = chat_google_gemini(model = "gemini-2.5-pro-preview-05-06"))
+are_gemini$eval(solver_chat = chat_google_gemini(
+  model = "gemini-4-neon",
+  # Look up the key at request time so it isn't saved with the task.
+  credentials = function() Sys.getenv("GOOGLE_API_KEY")
+))
 ```
 
 These evaluations look a lot like those from the “Getting started with
 vitals” vignette from `vignette("vitals", package = "vitals")`, except:
 
-- We evaluate three LLMs, rather than two.
+- We evaluate three LLMs rather than two, and use Claude Sonnet 5.5 to
+  grade all three. This keeps the grader fixed, though it may still
+  favor its own responses.
 - We set `epochs = 3` in `Task$new()` so that each sample in `are` is
   run through the eval multiple times.
 
@@ -48,29 +54,29 @@ will concatenate the results into a tabular data frame:
 
 are_eval <-
   vitals_bind(
-    `Claude 4 Sonnet` = are_claude,
-    `GPT 4.1` = are_gpt,
-    `Gemini 2.5 Pro` = are_gemini
+    `Claude Sonnet 5.5` = are_claude,
+    `GPT 6.2 Sol` = are_gpt,
+    `Gemini 4 Neon` = are_gemini
   ) %>%
   rename(LLM = task)
 
 are_eval
 ```
 
-    ## # A tibble: 225 × 5
-    ##    LLM             id                          epoch score metadata
-    ##    <chr>           <chr>                       <int> <ord> <list>  
-    ##  1 Claude 4 Sonnet after-stat-bar-heights          1 I     <tibble>
-    ##  2 Claude 4 Sonnet after-stat-bar-heights          2 I     <tibble>
-    ##  3 Claude 4 Sonnet after-stat-bar-heights          3 I     <tibble>
-    ##  4 Claude 4 Sonnet conditional-grouped-summary     1 C     <tibble>
-    ##  5 Claude 4 Sonnet conditional-grouped-summary     2 C     <tibble>
-    ##  6 Claude 4 Sonnet conditional-grouped-summary     3 C     <tibble>
-    ##  7 Claude 4 Sonnet correlated-delays-reasoning     1 P     <tibble>
-    ##  8 Claude 4 Sonnet correlated-delays-reasoning     2 P     <tibble>
-    ##  9 Claude 4 Sonnet correlated-delays-reasoning     3 C     <tibble>
-    ## 10 Claude 4 Sonnet curl-http-get                   1 I     <tibble>
-    ## # ℹ 215 more rows
+    ## # A tibble: 261 × 5
+    ##    LLM               id                          epoch score metadata
+    ##    <chr>             <chr>                       <int> <ord> <list>  
+    ##  1 Claude Sonnet 5.5 after-stat-bar-heights          1 C     <tibble>
+    ##  2 Claude Sonnet 5.5 after-stat-bar-heights          2 C     <tibble>
+    ##  3 Claude Sonnet 5.5 after-stat-bar-heights          3 C     <tibble>
+    ##  4 Claude Sonnet 5.5 conditional-grouped-summary     1 C     <tibble>
+    ##  5 Claude Sonnet 5.5 conditional-grouped-summary     2 C     <tibble>
+    ##  6 Claude Sonnet 5.5 conditional-grouped-summary     3 C     <tibble>
+    ##  7 Claude Sonnet 5.5 correlated-delays-reasoning     1 C     <tibble>
+    ##  8 Claude Sonnet 5.5 correlated-delays-reasoning     2 C     <tibble>
+    ##  9 Claude Sonnet 5.5 correlated-delays-reasoning     3 C     <tibble>
+    ## 10 Claude Sonnet 5.5 curl-http-get                   1 C     <tibble>
+    ## # ℹ 251 more rows
 
 vitals tries to make it as easy as possible to transform evaluation
 results into analysis-ready data; `are_eval` is a regular-degular data
@@ -152,21 +158,19 @@ are_eval |>
 
 In this data:
 
-- We’re comparing results from 3 different **tasks**. The separate
-  tasks, in this case, represent three different LLMs, Anthropic’s
-  Claude 4 Sonnet, and OpenAI’s GPT 4.1, and Google’s Gemini 2.5 Pro.
-  We’ll refer to the identifier for the task as `p` (shown in `are_eval`
-  as column `LLM`).
-- Underlying the tasks are a dataset of $`n =`$ 75 **samples**. Each
-  sample contains a question to be asked to an LLM.
+- We compare three **tasks**, one for each LLM: Claude Sonnet 5.5, GPT
+  6.2 Sol, and Gemini 4 Neon. The `LLM` column identifies the task.
+- Each model answers the same 29 **questions** in each epoch, for 87
+  responses per model.
 - Once the LLM answers a given sample, the answer is assigned one of
   three qualitative, ordinal **scores**: Incorrect (`I`), Partially
   correct (`P`), or correct (`C`). We’ll denote $`Y`$ as a discrete
   random variable representing the scores that take on values
   $`1, 2, \ldots c`$ (with $`c=3`$ here).
 
-A completely balanced data set would contain $`p \times n`$ rows (and
-does in our case).
+In a balanced evaluation, each of $`p`$ models answers all $`n`$
+questions in each of $`m`$ epochs. Here, that gives us
+$`3 \times 29 \times 3 = 261`$ rows.
 
 With this data structure, the `LLM` is the systematic effect in the data
 on which we would like to make inferences about (i.e., is accuracy
@@ -211,22 +215,18 @@ hierarchies.
 
 ## ANOVA-Type Models
 
-The analysis of variance (ANOVA) is a bedrock tool for comparing
-different groups in a data set. Our outcome scores are categories, so a
-type of model called a *generalized linear model* can be used to analyze
-the results. Without ordered categories, we’ll focus on an ordinal
-logistic regression model. There are many different variants of this
-model but one of the most common is the cumulative probability model.
-For $`k=1\ldots c`$ possible values of the scores, there are $`c-1`$
-probabilities $`Pr[Y_{i} \ge k]`$ for $`i=1\ldots n`$ samples. For
-example, $`Pr[Y_{i} \ge 2]`$ would model the probability of being not
-completely incorrect.
+Our grades have a natural order. A cumulative logit model uses that
+ordering by modeling the probability of a score at or below each of the
+$`c-1`$ thresholds. With three grades, the two probabilities are the
+probability of an incorrect answer and the probability of an incorrect
+or partially correct answer.
 
 ### Independent Data
 
-Let’s first consider the case where each of the rows in `are_eval` are
-statistically independent, conditional on `LLM`. Said another way, we
-can keep only the rows for the first epoch:
+For a first approximation, keep only the first epoch and treat the
+observations as independent. This removes repeated runs of the same
+model on each question, but different models still answer the same
+questions. We account for that pairing in the mixed model below.
 
 ``` r
 
@@ -235,20 +235,20 @@ are_eval_single <- are_eval %>% filter(epoch == 1)
 are_eval_single
 ```
 
-    ## # A tibble: 75 × 5
-    ##    LLM             id                          epoch score metadata
-    ##    <fct>           <chr>                       <int> <ord> <list>  
-    ##  1 Claude 4 Sonnet after-stat-bar-heights          1 I     <tibble>
-    ##  2 Claude 4 Sonnet conditional-grouped-summary     1 C     <tibble>
-    ##  3 Claude 4 Sonnet correlated-delays-reasoning     1 P     <tibble>
-    ##  4 Claude 4 Sonnet curl-http-get                   1 I     <tibble>
-    ##  5 Claude 4 Sonnet dropped-level-legend            1 I     <tibble>
-    ##  6 Claude 4 Sonnet geocode-req-perform             1 C     <tibble>
-    ##  7 Claude 4 Sonnet grouped-filter-summarize        1 P     <tibble>
-    ##  8 Claude 4 Sonnet grouped-mutate                  1 C     <tibble>
-    ##  9 Claude 4 Sonnet implement-nse-arg               1 P     <tibble>
-    ## 10 Claude 4 Sonnet jitter-one-axis                 1 C     <tibble>
-    ## # ℹ 65 more rows
+    ## # A tibble: 87 × 5
+    ##    LLM               id                          epoch score metadata
+    ##    <fct>             <chr>                       <int> <ord> <list>  
+    ##  1 Claude Sonnet 5.5 after-stat-bar-heights          1 C     <tibble>
+    ##  2 Claude Sonnet 5.5 conditional-grouped-summary     1 C     <tibble>
+    ##  3 Claude Sonnet 5.5 correlated-delays-reasoning     1 C     <tibble>
+    ##  4 Claude Sonnet 5.5 curl-http-get                   1 C     <tibble>
+    ##  5 Claude Sonnet 5.5 dropped-level-legend            1 I     <tibble>
+    ##  6 Claude Sonnet 5.5 filter-multiple-conditions      1 C     <tibble>
+    ##  7 Claude Sonnet 5.5 geocode-req-perform             1 C     <tibble>
+    ##  8 Claude Sonnet 5.5 group-by-summarize-message      1 C     <tibble>
+    ##  9 Claude Sonnet 5.5 grouped-filter-summarize        1 C     <tibble>
+    ## 10 Claude Sonnet 5.5 grouped-geom-line               1 C     <tibble>
+    ## # ℹ 77 more rows
 
 In this setting, we could visualize scores sample-by-sample for one
 epoch like so:
@@ -269,7 +269,7 @@ To model the score probabilities, the cumulative logit model estimates
 $`c-1`$ values of
 
 ``` math
-\log\left(\frac{Pr[Y_{i} \ge k]}{1 - Pr[Y_{i} \ge k]]}\right) = \theta_k - (\beta_2x_{i2} + \ldots +  \beta_{p}x_{ip})
+\log\left(\frac{Pr[Y_{i} \le k]}{1 - Pr[Y_{i} \le k]}\right) = \theta_k - (\beta_2x_{i2} + \ldots +  \beta_{p}x_{ip})
 ```
 
 for $`i=1\ldots n`$ samples evaluated with $`j=2\ldots p`$ LLMs which
@@ -281,12 +281,9 @@ parameterization, the $`\beta_j`$ parameters correspond to the effect of
 the LLM $`j`$ above and beyond the effect of the LLM associated with
 $`j=1`$.
 
-This is a *parallel* model because it assumes that the pattern of LLM
-effectiveness is constant across the different outcome categories; in
-other words, if Model A is twice as likely as Model B to get a “Correct”
-vs “Partially correct” answer, then Model A is also twice as likely to
-get “Partially correct or Correct” vs “Incorrect”. It can also referred
-to as a proportional odds model.
+The *proportional odds* assumption is that the odds ratio comparing two
+models is the same at both thresholds: full credit versus anything less,
+and at least partial credit versus no credit.
 
 The parameters can be estimated using standard maximum likelihood
 estimation, assuming a multinomial distribution. This enables us to
@@ -295,12 +292,11 @@ procedures. Because of the properties of maximum likelihood, we can also
 make inferences on functions of the parameters that are monotonic in
 nature (e.g., $`log(\beta)`$, etc).
 
-We’ve ordered the LLMs above so that the worst-performing LLM has an
-index of $`j=1`$.[^1] This parameterization allows for a direct path to
-inference since the $`exp(\beta_j)`$ parameters increase the odds that
-LLM $`j`$ performs *better* than the worst LLM. We can easily estimate
-null hypotheses that test the two LLMs’ differences and/or create
-confidence intervals for the odds.
+We use GPT 6.2 Sol, the model with the lowest proportion of fully
+correct answers across all epochs, as the reference. An odds ratio above
+one indicates higher odds of a better grade relative to that model. The
+ranking by full credit alone need not match the ranking from the ordinal
+model, which also uses partial credit.
 
 The model structure is more simple in the one-epoch case:
 
@@ -320,26 +316,19 @@ tidy(single_mod, conf.int = TRUE, conf.level = 0.9) %>%
   ) 
 ```
 
-| LLM             | parameter | estimate | std.error |
-|-----------------|-----------|----------|-----------|
-| I\|P            | theta     | −0.931   | 0.396     |
-| P\|C            | theta     | 0.396    | 0.382     |
-| Gemini 2.5 Pro  | beta      | 0.285    | 0.528     |
-| Claude 4 Sonnet | beta      | 0.179    | 0.522     |
+| LLM               | parameter | estimate | std.error |
+|-------------------|-----------|----------|-----------|
+| I\|P              | theta     | −3.05    | 0.714     |
+| P\|C              | theta     | −2.17    | 0.609     |
+| Claude Sonnet 5.5 | beta      | −0.347   | 0.812     |
+| Gemini 4 Neon     | beta      | 0.426    | 0.952     |
 
-The first point of inference is to determine if there is a difference
-between *any* of the LLMs. This is determined by fitting a submodel with
-no $`\beta`$ parameters. The difference in likelihood values between the
-models can be compared to an appropriate $`\chi^2`$ distribution to
-produce a p-value for the null hypothesis that all of the $`\beta_j`$
-values are equal. For our analysis that excludes all but one epoch, the
-p-value is 0.861, indicating that there is not evidence that the models
-have different accuracies for these data.
+The Wald test asks whether the coefficients for both non-reference
+models are zero. Using just the first epoch, the p-value is 0.693. We
+have little evidence of a difference in grades between models.
 
-Despite this, let’s look at how the coefficients can be interpreted. The
-table below shows the exponentiated coefficients and 90% confidence
-intervals. Maximum likelihood estimation enables the use of monotonic
-transformations of estimates.
+The table below shows the exponentiated coefficients and their 90%
+confidence intervals.
 
 ``` r
 
@@ -353,17 +342,14 @@ single_coef %>%
   )
 ```
 
-| LLM             | estimate | lower | upper |
-|-----------------|----------|-------|-------|
-| Gemini 2.5 Pro  | 1.33     | 0.559 | 3.19  |
-| Claude 4 Sonnet | 1.20     | 0.506 | 2.84  |
+| LLM               | estimate | lower | upper |
+|-------------------|----------|-------|-------|
+| Claude Sonnet 5.5 | 0.707    | 0.173 | 2.69  |
+| Gemini 4 Neon     | 1.53     | 0.322 | 8.43  |
 
-These are the odds ratios for the different LLMs. Recall that, for the
-model fit, the LLMs were indexed with GPT 4.1 in the first position. The
-estimates above are the increase in the odds of being more correct than
-GPT 4.1. The fact that all of the intervals include 1.0 indicates that
-there is not enough evidence to believe that there are differences in
-any of these LLMs.
+Each odds ratio compares the odds of a higher grade with those for GPT
+6.2 Sol. Both 90% intervals include one, the value corresponding to
+equal odds.
 
 ### Multiple Hierarchies
 
@@ -387,32 +373,20 @@ are_eval %>%
 
 ![](analysis_files/figure-html/multiple-sample-1.png)
 
-We can extend the cumulative logistic model to account for additional
-data hierarchies by incorporating random effects due to specific random
-variables. In the case of `are_eval`, we’ve evaluated the model with
-`epochs = 3`, so that there are three replicates of each sample. We are
-not interested in making inferential statements about the specific
-replicates; they are nuisance variables that we must account for in the
-analyses but are adjacent to our goals. A common approach is to add a
-random effect to the model that, on average, has zero effect on the
-model’s prediction function. Instead, it helps model the variability of
-the data.
+With `epochs = 3`, each question appears nine times: once per model in
+each of three epochs. Some questions may be easier than others, so
+responses to the same question can be correlated.
 
-Let’s adjust our model equation and add a random intercept term due to
-replicates:
+We add a random intercept for each question:
 
 ``` math
-\log\left(\frac{Pr[Y_{i} \ge k]}{1 - Pr[Y_{i} \ge k]]}\right) = (\theta_k - \alpha_{\ell})- (\beta_2x_{i2} + \ldots +  \beta_{p}x_{ip})
+\log\left(\frac{Pr[Y_{i} \le k]}{1 - Pr[Y_{i} \le k]}\right) = (\theta_k - \alpha_{\ell})- (\beta_2x_{i2} + \ldots +  \beta_{p}x_{ip})
 ```
 
-where $`\alpha_{\ell}`$ reflects a random variation in the intercept for
-each category due to replicate $`\ell=1\ldots m`$ replicates. We need to
-make a probabilistic assumption for these values, and a convenient
-approach is to assume that they are independently distributed as
-$`\alpha_{\ell} \sim N(0, \sigma^2)`$. This addition to the model
-reflects that the baseline log-odds can randomly fluctuate with
-different epochs. Still, the overall relationship between the log odds
-and the LLM parameters does not change (on average).
+Here $`\alpha_{\ell}`$ is the effect of question $`\ell`$, shared across
+models and epochs. We assume independent question effects with
+$`\alpha_{\ell} \sim N(0, \sigma^2)`$. A larger value means that a
+higher grade is more likely for that question.
 
 A more complex estimation method is needed to solve the maximum
 likelihood equations. However, the model shown above is not overly
@@ -449,27 +423,33 @@ multiple_coef <-
   ) 
 ```
 
-| LLM             | parameter | estimate | std.error |
-|-----------------|-----------|----------|-----------|
-| I\|P            | theta     | −1.43    | 0.587     |
-| P\|C            | theta     | 0.856    | 0.599     |
-| Gemini 2.5 Pro  | beta      | 0.0114   | 0.386     |
-| Claude 4 Sonnet | beta      | 0.548    | 0.386     |
+| LLM               | parameter | estimate | std.error |
+|-------------------|-----------|----------|-----------|
+| I\|P              | theta     | −9.86    | 2.02      |
+| P\|C              | theta     | −7.36    | 1.87      |
+| Claude Sonnet 5.5 | beta      | 0.288    | 0.658     |
+| Gemini 4 Neon     | beta      | 1.48     | 0.746     |
 
-In this case, the increased number of data points results in a much
-smaller p-value for the overall test for any difference by LLM (0.273).
-Notice that the parameter estimates are larger in magnitude, and the
-standard errors are fairly small relative to the point estimates.
+With all three epochs and a random intercept for each question, the
+likelihood ratio test for the overall effect of `LLM` gives a p-value of
+0.095.
 
-For this analysis, the odds ratios indicate that the other two models
-improved accuracy relative to GPT 4.1, but the overlap of the 90%
-confidence intervals with 1 suggests that there are no statistically
-significant differences from the other LLMs.
+Gemini 4 Neon received full credit on 81 of 87 responses, Claude Sonnet
+5.5 on 76, and GPT 6.2 Sol on 75. All three models earned full credit on
+every attempt for 21 of the 29 questions, so most of what we learn about
+differences comes from just eight questions.
 
-| LLM             | estimate | lower | upper |
-|-----------------|----------|-------|-------|
-| Gemini 2.5 Pro  | 1.01     | 0.536 | 1.91  |
-| Claude 4 Sonnet | 1.73     | 0.916 | 3.26  |
+The odds ratios below compare models on the same question, with GPT 6.2
+Sol as the reference. Gemini’s 90% interval lies above one, while
+Claude’s includes one. These are individual comparisons, not adjusted
+for multiple comparisons. The overall test falls short of the usual 5%
+significance threshold, so we’d treat the apparent advantage for Gemini
+as tentative.
+
+| LLM               | estimate | lower | upper |
+|-------------------|----------|-------|-------|
+| Claude Sonnet 5.5 | 1.33     | 0.452 | 3.93  |
+| Gemini 4 Neon     | 4.40     | 1.29  | 15.0  |
 
 Running this evaluation across multiple epochs also allows us to ask
 more interesting questions about the evaluation itself (rather than
@@ -482,10 +462,10 @@ random effects $`\widehat{\alpha}_{\ell}`$ for each question.
 ``` r
 
 multiple_intercepts <- 
-  are_eval %>% 
-  distinct(id) %>%
+  ordinal::ranef(multiple_mod)$id %>%
+  rownames_to_column("id") %>%
+  rename(effect = `(Intercept)`) %>%
   mutate(
-    effect = multiple_mod$ranef,
     # reorder the ids by the magnitude of the effect associated with them
     id = factor(id),
     id = reorder(id, effect)
@@ -507,13 +487,13 @@ multiple_intercepts %>%
 
 The distribution of these is assumed to be Gaussian-like, with smaller
 values indicating that a sample is more difficult. For example, the most
-challenging sample was “after-stat-bar-heights” where, across all LLMs
-and epochs, 0 of 9 scores were categorized as correct.
+challenging sample was “r6-locked-binding” where, across all LLMs and
+epochs, 0 of 9 scores were categorized as correct.
 
 ## Bayesian Hierarchical Models
 
 Previously, we estimated parameters for our cumulative logit model using
-maximum likelihood. We assumed a binomial likelihood for the outcome,
+maximum likelihood. We assumed an ordinal likelihood for the outcome,
 and in the case where there were additional hierarchies, we assumed the
 normality of random effects. Once we make these probabilistic
 assumptions, we can maximize the likelihood function to determine our
@@ -525,15 +505,14 @@ occurred.
 We can use Bayesian estimation to fit the model. This technique also
 uses the likelihood but blends it with prior knowledge of the
 parameters. For example, we previously assumed that our random effects
-for replicates would be normally distributed. What if we believe that
-the results of our samples would have some other distribution? For
-example, if we thought a symmetric distribution was still appropriate
-but suspected some samples would be abnormally easy or difficult to
-solve? That might lead us to a symmetric distribution like the *t*,
-which has heavier tails. Alternatively, a skewed distribution is more
-appropriate if our corpus of samples was mostly easy but some were
-exceedingly difficult. Bayesian estimation could facilitate such
-assumptions.
+for questions would be normally distributed. What if we believe that the
+results of our samples would have some other distribution? For example,
+if we thought a symmetric distribution was still appropriate but
+suspected some samples would be abnormally easy or difficult to solve?
+That might lead us to a symmetric distribution like the *t*, which has
+heavier tails. Alternatively, a skewed distribution is more appropriate
+if our corpus of samples was mostly easy but some were exceedingly
+difficult. Bayesian estimation could facilitate such assumptions.
 
 It also lets us make more natural and straightforward statements
 regarding our parameters. Instead of the convoluted interpretation for
@@ -548,22 +527,14 @@ estimate but a multivariate distribution of estimates. Additionally, the
 diagnostic tools to understand if the training algorithm has converged
 are not trivial.
 
-That said, let’s train the previous random effects model using Bayesian
-estimation. We have little a priori knowledge of our regression
-parameters (the $`\beta`$ parameters) or our primary intercepts
-($`\theta`$), so we can assign them very wide Gaussian prior
-distributions. Assigning a very large variance allows some prior beliefs
-but also allows our observed data to influence the model estimates more.
-We’ll assume a wide *t* distribution via $`\alpha_{\ell} \sim t(1)`$ for
-the random effects. This is a slightly more informative distributional
-assumption than the one used in our previous random effects model.
+We fit the same cumulative logit model with a random intercept for each
+question. We specify a Student’s t prior with one degree of freedom,
+centered at zero with scale one, for the thresholds and use the brms
+defaults for the other parameters.
 
-The fitting algorithm uses Markov chain Monte Carlo (MCMC) to
-selectively sample the overall parameter distribution until convergence.
-We’ll run this algorithm 10 times in parallel, each for 10,000
-iterations. The first half of the iterations are used to estimate the
-posterior distribution, and the remaining samples are used to
-approximate the distribution.
+We run 10 Markov chains in parallel for 10,000 iterations each. The
+first half of each chain is warmup, leaving 50,000 draws to summarize
+the posterior.
 
 ``` r
 
@@ -597,13 +568,8 @@ bayes_regression_param <-
     values_to = "value"
   ) %>% 
   mutate(
-    LLM = 
-      case_when(
-        param_name == "b_LLMGemini2.5Pro" ~ "Gemini 2.5 Pro",
-        param_name == "b_LLMClaude4Sonnet" ~ "Claude 4 Sonnet"
-      ),
-    LLM = factor(LLM)
-  ) 
+    LLM = leaders$LLM[match(param_name, paste0("b_LLM", gsub(" ", "", leaders$LLM)))]
+  )
 
 bayes_reg_summary <- 
   bayes_regression_param %>% 
@@ -624,8 +590,8 @@ regression model parameters can be visualized:
 
 ``` r
 
-post_claude <- bayes_regression_param$value[bayes_regression_param$LLM == "Claude 4 Sonnet"]
-o2_le_zero <- mean(abs(post_claude) < 0.05) * 100
+example_llm <- bayes_reg_summary$LLM[1]
+near_zero <- mean(abs(bayes_regression_param$value[bayes_regression_param$LLM == example_llm]) < 0.05) * 100
 
 bayes_regression_param %>% 
   ggplot(aes(x = value)) + 
@@ -638,16 +604,12 @@ bayes_regression_param %>%
 
 ![](analysis_files/figure-html/posterior-1.png)
 
-Since these parameters measure LLM effectiveness (relative to the
-baseline LLM of GPT 4.1), we can tell what our model thinks that likely
-values are. It suggests that the GPT 4.1 performs on par with Gemini 2.5
-Pro and slightly worse than Claude 4 Sonnet.
+Each curve shows the posterior distribution of a log odds ratio relative
+to GPT 6.2 Sol. Values to the right of zero favor the model named in the
+legend.
 
-Bayesian analysis does not take the same worldview as null
-hypothesis-driven inference, so there is no p-value to report. We can
-see from the figure that a small area in these posterior distributions
-is near zero. For example, only NA% of the Claude 4 Sonnet posterior is
-within $`\pm 0.05`$.
+For example, 5.75% of the posterior draws for Claude Sonnet 5.5 fall
+within $`\pm 0.05`$ of zero on the log-odds scale.
 
 We can quantify the posteriors using standard summary statistics:
 
@@ -661,11 +623,14 @@ bayes_reg_summary
 The percentile columns are credible intervals which allow us to make
 statements such as:
 
-> We believe that the true odds ratio comparing GPT 4.1 to Claude 4
-> Sonnet has a 90% probability of falling between 0.302 and 1.09.
+> Under this model, the odds ratio for a higher grade with Claude Sonnet
+> 5.5 compared with GPT 6.2 Sol has a 90% posterior probability of
+> falling between 0.474 and 3.64.
 
-This is a much more straightforward definition than confidence
-intervals.
+Claude’s interval spans one, so the posterior leaves room for either
+model to do better. Gemini’s interval lies above one, favoring Gemini
+over GPT, but the interval is wide. The size of that advantage is
+uncertain.
 
 Additionally, the model produces posterior distributions for each of the
 random effects. We can repeat our earlier analysis to rank the
@@ -737,7 +702,3 @@ number of characters on the LLM response to queries.
 In particular, the Bayesian approach has more flexibility in terms of
 how (and how many) random effects are required to accommodate the data
 hierarchies in the experimental design.
-
-[^1]: This ordering ensures all $`\beta_j`$ coefficients have the same
-    sign, simplifying interpretation. Different orderings produce
-    equivalent results but may require inverting odds ratios.

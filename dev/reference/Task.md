@@ -497,7 +497,7 @@ if (!identical(Sys.getenv("ANTHROPIC_API_KEY"), "")) {
   # create a new Task
   tsk <- Task$new(
     dataset = simple_addition,
-    solver = generate(chat_claude(model = "claude-sonnet-4-5-20250929")),
+    solver = generate(chat_claude(model = "claude-sonnet-5-5")),
     scorer = model_graded_qa()
   )
 
@@ -519,13 +519,15 @@ if (!identical(Sys.getenv("ANTHROPIC_API_KEY"), "")) {
   vitals_view()
 }
 #> ℹ Solving
+#> [working] (0 + 0) -> 1 -> 1 | ■■■■■■■■■■■■■■■■                  50%
+#> [working] (0 + 0) -> 0 -> 2 | ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■  100%
+#> ℹ Solving
+
 #> ✔ Solving [1.9s]
 #> 
 #> ℹ Scoring
-#> ✔ Scoring [2.3s]
+#> ✔ Scoring [1.1s]
 #> 
-#> [working] (0 + 0) -> 1 -> 1 | ■■■■■■■■■■■■■■■■                  50%
-#> [working] (0 + 0) -> 0 -> 2 | ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■  100%
 #> ✔ Inspect Viewer running at: <http://127.0.0.1:9826>
 #> ✔ Inspect Viewer running at: <http://127.0.0.1:15823>
 

@@ -152,7 +152,7 @@ LLM evaluation with vitals happens in two main steps:
 
 are_task <- Task$new(
   dataset = are,
-  solver = generate(chat_claude(model = "claude-3-7-sonnet-latest")),
+  solver = generate(chat_claude(model = "claude-sonnet-5-5")),
   scorer = model_graded_qa(partial_credit = TRUE),
   name = "An R Eval"
 )
@@ -178,52 +178,53 @@ with:
 cat(are_task$get_samples()$result[1])
 ```
 
-    ## # Converting a Bar Chart from Count to Proportion
+    ## Here's one way to do it. Bar height becomes the proportion of
+    ## all diamonds with that cut, and the stacked segments still
+    ## show clarity:
     ## 
-    ## To change the bar chart so that it shows proportions of each
-    ## cut rather than counts, while still keeping the bars stacked
-    ## according to clarity, you need to use the `position = "fill"`
-    ## parameter in the `geom_bar()` function.
+    ## ```r
+    ## ggplot(data = diamonds) +
+    ## geom_bar(mapping = aes(x = cut, fill = clarity,
+    ## y = after_stat(count / sum(diamonds$cut %in% cut))))
+    ## ```
     ## 
-    ## Here's the modified code:
+    ## That version is a bit awkward, so here is a cleaner one that
+    ## gives the same result:
+    ## 
+    ## ```r
+    ## ggplot(data = diamonds) +
+    ## geom_bar(mapping = aes(x = cut, fill = clarity,
+    ## y = after_stat(count / nrow(diamonds)))) +
+    ## labs(y = "proportion")
+    ## ```
+    ## 
+    ## **Why not `after_stat(prop)` with `group = 1`?** The usual
+    ## trick for proportional bars is `aes(y = after_stat(prop),
+    ## group = 1)`. With a `fill` aesthetic it breaks, because `group
+    ## = 1` stops ggplot from splitting each bar by clarity. Dividing
+    ## the count by the total number of diamonds avoids that problem.
+    ## 
+    ## **Result:** the total height of each bar is the share of all
+    ## diamonds with that cut, so the bar heights across all cuts sum
+    ## to 1. Each colored segment is the share of all diamonds with
+    ## that cut and clarity combination.
+    ## 
+    ## **If you meant something different:** if you want each bar to
+    ## have the same height (1) and show the clarity breakdown within
+    ## each cut, use:
     ## 
     ## ```r
     ## ggplot(data = diamonds) +
     ## geom_bar(mapping = aes(x = cut, fill = clarity), position =
-    ## "fill") +
-    ## labs(y = "Proportion") # Add a proper y-axis label
+    ## "fill")
     ## ```
-    ## 
-    ## ## Explanation:
-    ## 
-    ## - The `position = "fill"` argument tells ggplot to normalize
-    ## the stacked bars so that each complete bar has a height of 1
-    ## (representing 100%)
-    ## - Each segment in the bar will now show the proportion of
-    ## diamonds of a particular clarity within that cut category
-    ## - I added a y-axis label to clarify that the chart shows
-    ## proportions rather than counts
-    ## - This preserves the stacking by clarity while changing the
-    ## vertical scale from counts to proportions
-    ## 
-    ## This way, all bars will have the same height (1.0), and the
-    ## segments within each bar will represent the relative
-    ## proportion of each clarity within that cut.
 
-The task also contains score information from the scoring step. We’ve
-used
-[`model_graded_qa()`](https://vitals.tidyverse.org/dev/reference/scorer_model.md)
-as our scorer, which uses another model to evaluate the quality of our
-solver’s solutions against the reference solutions in the `target`
-column.
-[`model_graded_qa()`](https://vitals.tidyverse.org/dev/reference/scorer_model.md)
-is a model-graded scorer provided by the package. This step compares
-Claude’s solutions against the reference solutions in the `target`
-column, assigning a score to each solution using another model. That
-score is either `I` (Incorrect) or `C` (Correct), though since we’ve set
-`partial_credit = TRUE`, the model can also choose to allot the response
-`P` (Partially Correct). vitals will use the same model that generated
-the final response as the model to score solutions.
+The scorer,
+[`model_graded_qa()`](https://vitals.tidyverse.org/dev/reference/scorer_model.md),
+compares each response with the reference solution in `target`. It
+assigns `I` (incorrect) or `C` (correct), and since we set
+`partial_credit = TRUE`, it can also assign `P` (partially correct). By
+default, vitals uses the same model to solve and grade the task.
 
 Hold up, though—we’re using an LLM to generate responses to questions,
 and then using the LLM to grade those responses?
@@ -241,36 +242,28 @@ model thought of the response:
 cat(are_task$get_samples()$scorer_chat[[1]]$last_turn()@text)
 ```
 
-    ## I need to evaluate whether the submission meets the criterion
-    ## for changing a bar chart from counts to proportions.
+    ## The second snippet in the submission, `y = after_stat(count /
+    ## nrow(diamonds))` with `fill = clarity`, meets the criterion.
+    ## Since `sum(count)` over all bars equals `nrow(diamonds)`, it
+    ## is mathematically identical to the preferred `count /
+    ## sum(count)`. Each bar's total height is the share of all
+    ## diamonds with that cut, and the segments are still split by
+    ## clarity. The submission also rejects `position = "fill"` as
+    ## the main answer and offers it only as an alternative reading
+    ## of the request, which fits the criterion's point that it is
+    ## not correct here.
     ## 
-    ## The submission recommends using `position = "fill"`:
+    ## The first snippet, `sum(diamonds$cut %in% cut)`, is probably
+    ## broken. Inside `after_stat`, `cut` is not a column of the
+    ## computed stat data, so it likely resolves to the `base::cut`
+    ## function and errors. The submission calls that version awkward
+    ## and replaces it with the working one, so the final recommended
+    ## answer is still correct, but the snippet is a minor flaw.
     ## 
-    ## ```r
-    ## ggplot(data = diamonds) +
-    ## geom_bar(mapping = aes(x = cut, fill = clarity), position =
-    ## "fill") +
-    ## labs(y = "Proportion")
-    ## ```
+    ## Overall the main answer is correct and equivalent to the
+    ## accepted solutions.
     ## 
-    ## According to the criterion, this is not correct. Using
-    ## `position = "fill"` will create stacked bars where each bar
-    ## has a height of 1, representing the proportions of clarity
-    ## within each cut, but not the overall proportion of each cut
-    ## among all diamonds.
-    ## 
-    ## The criterion specifies several correct approaches, all of
-    ## which involve calculating the proportion of each cut relative
-    ## to the total number of diamonds (using expressions like `count
-    ## / sum(count)` or `..prop..`). The submission doesn't use any
-    ## of these approaches.
-    ## 
-    ## The solution provided in the submission would show the
-    ## distribution of clarity types within each cut category, but
-    ## would not show the proportion of each cut relative to the
-    ## total diamond dataset, which is what the task is asking for.
-    ## 
-    ## GRADE: I
+    ## GRADE: C
 
 ## Analyzing the results
 
@@ -303,15 +296,15 @@ are_task_data
     ## # A tibble: 29 × 4
     ##    task     id                          score metadata         
     ##    <chr>    <chr>                       <ord> <list>           
-    ##  1 are_task after-stat-bar-heights      I     <tibble [1 × 10]>
+    ##  1 are_task after-stat-bar-heights      C     <tibble [1 × 10]>
     ##  2 are_task conditional-grouped-summary C     <tibble [1 × 10]>
-    ##  3 are_task correlated-delays-reasoning P     <tibble [1 × 10]>
-    ##  4 are_task curl-http-get               P     <tibble [1 × 10]>
-    ##  5 are_task dropped-level-legend        I     <tibble [1 × 10]>
+    ##  3 are_task correlated-delays-reasoning C     <tibble [1 × 10]>
+    ##  4 are_task curl-http-get               C     <tibble [1 × 10]>
+    ##  5 are_task dropped-level-legend        C     <tibble [1 × 10]>
     ##  6 are_task filter-multiple-conditions  C     <tibble [1 × 10]>
     ##  7 are_task geocode-req-perform         C     <tibble [1 × 10]>
     ##  8 are_task group-by-summarize-message  C     <tibble [1 × 10]>
-    ##  9 are_task grouped-filter-summarize    P     <tibble [1 × 10]>
+    ##  9 are_task grouped-filter-summarize    C     <tibble [1 × 10]>
     ## 10 are_task grouped-geom-line           C     <tibble [1 × 10]>
     ## # ℹ 19 more rows
 
@@ -326,8 +319,8 @@ are_task_data |>
 ![A ggplot2 bar plot, showing Claude was correct most of the
 time.](vitals_files/figure-html/plot-1-1.png)
 
-Claude answered fully correctly in 16 out of 29 samples, and partially
-correctly 6 times. For me, this leads to all sorts of questions:
+Claude answered fully correctly in 26 out of 29 samples, and partially
+correctly 2 times. For me, this leads to all sorts of questions:
 
 - Are there any models that are cheaper than Claude that would do just
   as well? Or even a local model?
@@ -341,27 +334,29 @@ correctly 6 times. For me, this leads to all sorts of questions:
 
 These questions can be explored by evaluating Tasks against different
 solvers and scorers. For example, to compare Claude’s performance with
-OpenAI’s GPT-4o, we just need to clone the object and then run `$eval()`
-with a different solver `chat`:
+OpenAI’s GPT 6.2 Sol, we just need to clone the object and then run
+`$eval()` with a different solver `chat`:
 
 ``` r
 
 are_task_openai <- are_task$clone()
-are_task_openai$eval(solver_chat = chat_openai(model = "gpt-4.1"))
+are_task_openai$eval(solver_chat = chat_openai(model = "gpt-6.2-sol"))
 ```
 
 Any arguments to solving or scoring functions can be passed directly to
 `$eval()`, allowing for quickly evaluating tasks across several
 parameterizations.
 
-Using this data, we can quickly juxtapose those evaluation results:
+Here each model grades its own responses, so a difference in scores
+could reflect differences in grading as well as in the answers. In the
+analysis vignette, we use the same grader for all models.
 
 ``` r
 
 are_task_eval <-
   vitals_bind(are_task, are_task_openai) |>
   mutate(
-    task = if_else(task == "are_task", "Claude", "gpt-4.1")
+    task = if_else(task == "are_task", "Claude Sonnet 5.5", "GPT 6.2 Sol")
   ) |>
   rename(model = task)
 
@@ -384,9 +379,9 @@ are_task_eval |>
 
 ![](vitals_files/figure-html/unnamed-chunk-4-1.png)
 
-Is this difference in performance just a result of noise, though? We can
-supply the scores to an ordinal regression model to answer this
-question.
+An ordinal regression summarizes the difference in grades. This simple
+model treats the responses as independent, even though the two models
+answered the same questions.
 
 ``` r
 
@@ -410,31 +405,30 @@ are_mod
     ## formula: score ~ model
     ## data:    are_task_eval
     ## 
-    ##  link  threshold nobs logLik AIC    niter max.grad cond.H 
-    ##  logit flexible  58   -60.81 127.61 4(0)  1.13e-12 1.1e+01
+    ##  link  threshold nobs logLik AIC   niter max.grad cond.H 
+    ##  logit flexible  58   -30.75 67.49 5(0)  2.27e-08 1.8e+01
     ## 
     ## Coefficients:
-    ## modelgpt-4.1 
-    ##      -0.4077 
+    ## modelGPT 6.2 Sol 
+    ##          -0.9764 
     ## 
     ## Threshold coefficients:
-    ##      I|P      P|C 
-    ## -1.47066 -0.07803
+    ##    I|P    P|C 
+    ## -3.935 -2.142
 
-The coefficient for `model == "gpt-4.1"` is -0.408, indicating that
-GPT-4o tends to be associated with lower grades. If a 95% confidence
-interval for this coefficient contains zero, we can conclude that there
-is not sufficient evidence to reject the null hypothesis that the
-difference between GPT-4o and Claude’s performance on this eval is zero
-at the 0.05 significance level.
+GPT 6.2 Sol received full credit on 22 questions, compared with 26 for
+Claude Sonnet 5.5. The coefficient for GPT 6.2 Sol is -0.976,
+corresponding to lower estimated odds of a higher grade. The 95%
+confidence interval includes zero, so these results are also consistent
+with no difference.
 
 ``` r
 
 confint(are_mod)
 ```
 
-    ##                  2.5 %    97.5 %
-    ## modelgpt-4.1 -1.393271 0.5596623
+    ##                     2.5 %    97.5 %
+    ## modelGPT 6.2 Sol -2.59799 0.4225472
 
 If we had evaluated this model across multiple epochs, the question ID
 could become a “nuisance parameter” in a mixed model, e.g. with the

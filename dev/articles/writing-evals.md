@@ -107,7 +107,7 @@ a bunch of quotes, etc. Instead, here’s how I’ve written evals:
   Include a source URL? This isn’t stuff that will actually be
   integrated into the eval, but that will be carried along throughout
   the evaluation to aid you with analysis down the line.
-- Prompt a model (Claude 4 Sonnet is quite good at this) to make you a
+- Prompt a model (Claude Sonnet 5.5 is quite good at this) to make you a
   Shiny app that will help you generate samples quickly (and, hopefully,
   joyfully). The app might provide you with a free text box to paste in
   the `input` and another for the `target`, fields for whatever metadata
@@ -206,9 +206,9 @@ cases:
 - **Use strong models to judge**: In your production system, you might
   be interested in driving down costs and reducing latency by choosing
   smaller models in your solver. In your LLM-as-a-judge system, though,
-  stick with “flagship” models like Claude 4 Sonnet, GPT 4.1, Gemini 2.5
-  Pro, etc.; you’re much more likely to get results you can begin to
-  trust from larger models.
+  stick with “flagship” models like Claude Sonnet 5.5, GPT 6.2 Sol,
+  Gemini 4 Neon, etc.; you’re much more likely to get results you can
+  begin to trust from larger models.
 
 Husain, Hamel. 2024a. *Creating a LLM-as-a-Judge That Drives Business
 Results*. <https://hamel.dev/blog/posts/llm-judge/index.html>.

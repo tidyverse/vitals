@@ -45,14 +45,14 @@ if (!identical(Sys.getenv("ANTHROPIC_API_KEY"), "")) {
 
   tsk1 <- Task$new(
     dataset = simple_addition,
-    solver = generate(chat_claude(model = "claude-sonnet-4-5-20250929")),
+    solver = generate(chat_claude(model = "claude-sonnet-5-5")),
     scorer = model_graded_qa()
   )
   tsk1$eval()
 
   tsk2 <- Task$new(
     dataset = simple_addition,
-    solver = generate(chat_claude(model = "claude-sonnet-4-5-20250929")),
+    solver = generate(chat_claude(model = "claude-sonnet-5-5")),
     scorer = detect_includes()
   )
   tsk2$eval()
@@ -60,18 +60,15 @@ if (!identical(Sys.getenv("ANTHROPIC_API_KEY"), "")) {
   combined <- vitals_bind(model_graded = tsk1, string_detection = tsk2)
 }
 #> ℹ Solving
-#> ✔ Solving [1s]
+#> ✔ Solving [1.1s]
 #> 
 #> ℹ Scoring
-#> [working] (0 + 0) -> 1 -> 1 | ■■■■■■■■■■■■■■■■                  50%
-#> [working] (0 + 0) -> 0 -> 2 | ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■  100%
-#> ℹ Scoring
-#> ✔ Scoring [2.2s]
+#> ✔ Scoring [1.3s]
 #> 
 #> ℹ Solving
-#> ✔ Solving [956ms]
+#> ✔ Solving [978ms]
 #> 
 #> ℹ Scoring
-#> ✔ Scoring [52ms]
+#> ✔ Scoring [42ms]
 #> 
 ```

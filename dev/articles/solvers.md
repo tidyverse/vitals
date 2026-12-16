@@ -83,8 +83,8 @@ function.
 
 ``` r
 
-sonnet_3_7 <- chat_claude(model = "claude-3-7-sonnet-latest")
-generate(solver_chat = sonnet_3_7$clone())
+sonnet <- chat_claude(model = "claude-sonnet-5-5")
+generate(solver_chat = sonnet$clone())
 #> function (inputs, ..., solver_chat = chat) 
 #> {
 #>     if (is.function(solver_chat)) {
@@ -99,8 +99,8 @@ generate(solver_chat = sonnet_3_7$clone())
 #>     list(result = purrr::map_chr(res, function(c) c$last_turn()@text), 
 #>         solver_chat = res)
 #> }
-#> <bytecode: 0x55c448a4bf90>
-#> <environment: 0x55c448a4eed8>
+#> <bytecode: 0x577f661ee058>
+#> <environment: 0x577f661f3650>
 ```
 
 While, in documentation, I’ve mostly written
@@ -149,54 +149,45 @@ that returns a list of tools that can be registered with an ellmer chat.
 
 ``` r
 
-ch <- sonnet_3_7$clone()
+ch <- sonnet$clone()
 ch$set_tools(btw_tools(tools = "docs"))
 ```
 
+    ✔ Registered tool btw_tool_docs_package_news
     ✔ Registered tool btw_tool_docs_package_help_topics
     ✔ Registered tool btw_tool_docs_help_page
     ✔ Registered tool btw_tool_docs_available_vignettes
     ✔ Registered tool btw_tool_docs_vignette
 
-I can use the chat’s `$chat()` method to interact with it like before.
-As an example, after registering btw with a Claude Sonnet 3.7 chat
-object, I can ask it about this package, vitals. At the time of writing,
-vitals is not on CRAN, and Claude Sonnet 3.7 completed training several
-months before I started working on it. Nonetheless, the model is able to
-tell me about how custom solvers work:
+With the documentation tools registered, I can ask Claude Sonnet 5.5
+about vitals:
 
 ``` r
 
 ch$chat("How do custom solvers work in vitals?")
 ```
 
-> I’ll help you find information about custom solvers in the vitals
-> package. Let me first check if the vitals package is installed and
-> then explore its documentation.
->
-> The models lets us know it’s reading a bunch of documentation.\<\>
->
-> To create a custom solver, you need to:
->
-> 1.  Define a function that:
->     - Takes a vector of inputs as its first argument
->     - Returns a list with two elements:
->       - `result`: A vector of final responses (same length as input)
->       - `solver_chat`: The list of ellmer chat objects used (same
->         length as input)
-> 2.  Your custom solver can include additional logic to:
->     - Preprocess inputs before sending to the LLM
->     - Post-process model responses
->     - Implement special handling like multi-turn conversations
->     - Incorporate tools or external knowledge
->     - Add retry mechanisms or fallbacks
->
-> Yada yada yada.
+Claude used btw to read the help pages for `Task`,
+[`generate()`](https://vitals.tidyverse.org/dev/reference/generate.md),
+and `agent_solvers`. Here’s how it summarized what a solver needs to do:
 
-Pretty spot-on. But will this capability help the models better answer
-questions in R? `are` is built from questions about base R and popular
-packages like dplyr and shiny, information about which is presumably
-baked into their weights.
+> A solver is a function passed to `Task$new(solver = ...)`. It has to
+> meet these requirements:
+>
+> 1.  **First argument:** a vector of `input`s, taken from
+>     `dataset$input`.
+> 2.  **Return value:** a list with these elements:
+>     - `result`: a character vector of final responses, the same length
+>       as `inputs`.
+>     - `solver_chat`: a list of ellmer Chat objects, one per input, the
+>       same length as `inputs`.
+>     - `solver_metadata` (optional): per-input extra information, also
+>       the same length. It gets stored in the log.
+
+Will access to documentation help the models better answer questions in
+R? `are` is built from questions about base R and popular packages like
+dplyr and shiny, information about which is presumably baked into their
+weights.
 
 The implementation of our custom solver looks almost exactly like
 [`generate()`](https://vitals.tidyverse.org/dev/reference/generate.md)s
@@ -230,7 +221,7 @@ built-in one:
 are_btw <- Task$new(
   dataset = are,
   solver = btw_solver,
-  scorer = model_graded_qa(partial_credit = TRUE, scorer_chat = sonnet_3_7$clone()),
+  scorer = model_graded_qa(partial_credit = TRUE, scorer_chat = sonnet$clone()),
   name = "An R Eval"
 )
 
@@ -246,12 +237,12 @@ interactive Inspect log viewer.
 
 ``` r
 
-are_btw$eval(solver_chat = sonnet_3_7$clone())
+are_btw$eval(solver_chat = sonnet$clone())
 ```
 
 Any arguments to solving or scoring functions can be passed directly to
 `$eval()`, allowing for quickly evaluating tasks across several
-parameterizations. We’ll just use Claude Sonnet 3.7 for now.
+parameterizations. We’ll just use Claude Sonnet 5.5 for now.
 
 ``` r
 
@@ -261,22 +252,22 @@ are_btw_data
 #> # A tibble: 29 × 4
 #>    task    id                          score metadata         
 #>    <chr>   <chr>                       <ord> <list>           
-#>  1 are_btw after-stat-bar-heights      I     <tibble [1 × 10]>
+#>  1 are_btw after-stat-bar-heights      P     <tibble [1 × 10]>
 #>  2 are_btw conditional-grouped-summary C     <tibble [1 × 10]>
-#>  3 are_btw correlated-delays-reasoning P     <tibble [1 × 10]>
+#>  3 are_btw correlated-delays-reasoning C     <tibble [1 × 10]>
 #>  4 are_btw curl-http-get               C     <tibble [1 × 10]>
-#>  5 are_btw dropped-level-legend        I     <tibble [1 × 10]>
+#>  5 are_btw dropped-level-legend        C     <tibble [1 × 10]>
 #>  6 are_btw filter-multiple-conditions  C     <tibble [1 × 10]>
 #>  7 are_btw geocode-req-perform         C     <tibble [1 × 10]>
 #>  8 are_btw group-by-summarize-message  C     <tibble [1 × 10]>
-#>  9 are_btw grouped-filter-summarize    P     <tibble [1 × 10]>
+#>  9 are_btw grouped-filter-summarize    C     <tibble [1 × 10]>
 #> 10 are_btw grouped-geom-line           C     <tibble [1 × 10]>
 #> # ℹ 19 more rows
 ```
 
-Claude answered fully correctly in 16 out of 29 samples, and partially
-correctly 7 times. Using the metadata, we can also determine how often
-the model looked at at least one help-page before supplying an answer:
+Claude answered fully correctly in 26 out of 29 samples, and partially
+correctly 2 times. Using the metadata, we can also determine how often
+the model requested documentation before supplying an answer:
 
 ``` r
 
@@ -296,12 +287,14 @@ are_btw_data |>
   table()
 #> 
 #> FALSE  TRUE 
-#>     2    27
+#>    28     1
 ```
 
-When equipped with the ability to peruse documentation, the model almost
-always made use of it. To see the kinds of docs it decided to look at,
-click in a few samples in the log viewer for this eval:
+Claude requested documentation for just one question,
+`unexported-selection-helper`. Open that sample in the first run below
+to see how Claude looked up
+[`join_by()`](https://dplyr.tidyverse.org/reference/join_by.html) in
+dplyr while checking how `closest()` works.
 
   
 
@@ -315,8 +308,8 @@ Using the same code from the introductory vignette:
 
 are_basic <- Task$new(
   dataset = are,
-  solver = generate(solver_chat = sonnet_3_7$clone()),
-  scorer = model_graded_qa(partial_credit = TRUE, scorer_chat = sonnet_3_7$clone()),
+  solver = generate(solver_chat = sonnet$clone()),
+  scorer = model_graded_qa(partial_credit = TRUE, scorer_chat = sonnet$clone()),
   name = "An R Eval"
 )
 
@@ -338,22 +331,23 @@ are_eval_data
 #> # A tibble: 58 × 4
 #>    solver id                          score metadata         
 #>    <chr>  <chr>                       <ord> <list>           
-#>  1 btw    after-stat-bar-heights      I     <tibble [1 × 10]>
+#>  1 btw    after-stat-bar-heights      P     <tibble [1 × 10]>
 #>  2 btw    conditional-grouped-summary C     <tibble [1 × 10]>
-#>  3 btw    correlated-delays-reasoning P     <tibble [1 × 10]>
+#>  3 btw    correlated-delays-reasoning C     <tibble [1 × 10]>
 #>  4 btw    curl-http-get               C     <tibble [1 × 10]>
-#>  5 btw    dropped-level-legend        I     <tibble [1 × 10]>
+#>  5 btw    dropped-level-legend        C     <tibble [1 × 10]>
 #>  6 btw    filter-multiple-conditions  C     <tibble [1 × 10]>
 #>  7 btw    geocode-req-perform         C     <tibble [1 × 10]>
 #>  8 btw    group-by-summarize-message  C     <tibble [1 × 10]>
-#>  9 btw    grouped-filter-summarize    P     <tibble [1 × 10]>
+#>  9 btw    grouped-filter-summarize    C     <tibble [1 × 10]>
 #> 10 btw    grouped-geom-line           C     <tibble [1 × 10]>
 #> # ℹ 48 more rows
 ```
 
-Is this difference in performance just a result of noise, though? We can
-supply the scores to an ordinal regression model to answer this
-question.
+Both solvers earned full credit on 26 of 29 questions, including the one
+where Claude consulted the documentation. The solver with tools earned
+partial credit twice, compared with once for the basic solver. We can
+summarize this small difference with an ordinal regression:
 
 ``` r
 
@@ -370,31 +364,30 @@ are_mod
 #> formula: score ~ solver
 #> data:    are_eval_data
 #> 
-#>  link  threshold nobs logLik AIC    niter max.grad cond.H 
-#>  logit flexible  58   -54.60 115.20 5(0)  5.49e-13 1.5e+01
+#>  link  threshold nobs logLik AIC   niter max.grad cond.H 
+#>  logit flexible  58   -23.45 52.90 8(0)  9.38e-10 1.8e+01
 #> 
 #> Coefficients:
 #> solverbtw 
-#>   -0.3846 
+#>   0.03835 
 #> 
 #> Threshold coefficients:
-#>     I|P     P|C 
-#> -1.6589 -0.6189
+#>    I|P    P|C 
+#> -2.889 -2.140
 ```
 
-The coefficient for `solver == "btw"` is -0.385, indicating that
-allowing the model to peruse documentation tends to be associated with
-lower grades. If a 95% confidence interval for this coefficient contains
-zero, we can conclude that there is not sufficient evidence to reject
-the null hypothesis that the difference between the btw solver and basic
-solver’s performance on this eval is zero at the 0.05 significance
-level.
+The coefficient for `solver == "btw"` is 0.038. Its 95% confidence
+interval spans zero. This model treats the two responses to each
+question as independent, so the interval is approximate. And since
+Claude only requested documentation once, this comparison tells us
+little about whether reading documentation helps when it actually
+happens.
 
 ``` r
 
 confint(are_mod)
-#>               2.5 %    97.5 %
-#> solverbtw -1.429136 0.6379013
+#>               2.5 %   97.5 %
+#> solverbtw -1.724622 1.801465
 ```
 
 If we had evaluated this model across multiple epochs, the question ID
@@ -415,8 +408,8 @@ which evaluate the Claude Code and Codex agents on a task’s dataset:
 
 are_claude_code <- Task$new(
   dataset = are,
-  solver = claude_code(chat_claude(model = "claude-sonnet-4-5")),
-  scorer = model_graded_qa(partial_credit = TRUE, scorer_chat = sonnet_3_7$clone()),
+  solver = claude_code(chat_claude(model = "claude-sonnet-5-5")),
+  scorer = model_graded_qa(partial_credit = TRUE, scorer_chat = sonnet$clone()),
   name = "An R Eval"
 )
 

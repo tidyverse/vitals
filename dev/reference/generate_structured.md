@@ -85,7 +85,7 @@ if (FALSE) {
   tsk <- Task$new(
     dataset = names,
     solver = generate_structured(
-      solver_chat = chat_anthropic(model = "claude-sonnet-4-20250514"),
+      solver_chat = chat_anthropic(model = "claude-sonnet-5-5"),
       type = type_answer
     ),
     scorer = detect_match("any")

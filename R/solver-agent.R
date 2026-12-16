@@ -50,8 +50,10 @@
 #' @section Posit Assistant:
 #' `posit_assistant()` runs the headless mode of Posit Assistant's
 #' [`pa` command line interface](https://assistant.posit.co/docs/reference/tui/),
-#' with all tool calls approved. It uses `pa` if the sandbox has it on its
-#' `PATH`, and otherwise downloads the latest build once per R session. Builds
+#' with tool confirmations skipped. It uses `pa` if the sandbox has it on its
+#' `PATH`, and otherwise downloads the
+#' [latest build](https://assistant.posit.co/downloads/tui/) once per R
+#' session. Builds
 #' change often, so to use the same one across sessions, install `pa` in your
 #' image:
 #'
@@ -190,13 +192,13 @@ agent_solver <- function(
   sandbox,
   call = rlang::caller_env()
 ) {
-  if (!is.null(version)) {
-    check_string(version, call = call)
-  }
   check_sandbox(sandbox, call = call)
   check_agent_dots(args, call = call)
 
-  args$version <- version
+  if (!is.null(version)) {
+    check_string(version, call = call)
+    args$version <- version
+  }
   chat <- solver_chat
 
   function(inputs, ..., solver_chat = chat) {

@@ -33,6 +33,10 @@ test_that("posit_assistant returns a solver function", {
   expect_equal(names(formals(solver)), c("inputs", "...", "solver_chat"))
 
   expect_snapshot(error = TRUE, posit_assistant(mock_chat_template(), "boop"))
+
+  # passed along, so that it errors as an unknown argument at solve time
+  solver <- posit_assistant(mock_chat_template(), version = "1.0")
+  expect_equal(environment(solver)$args, list(version = "1.0"))
 })
 
 test_that("posit_assistant can't set a system prompt in a local sandbox", {

@@ -52,6 +52,7 @@ def posit_assistant(
                 cwd=agent_cwd,
                 user=user,
                 env={
+                    # the bridge ignores the key, but `pa` needs one to use the provider
                     "ANTHROPIC_API_KEY": "sk-none",
                     "POSIT_AI_PROVIDERS_ENFORCED": json.dumps(
                         providers_config(bridge.port)
@@ -68,7 +69,7 @@ def posit_assistant(
         # the app hides this title tag, and `pa` drops it from its own output
         output = bridge.state.output
         output.completion = re.sub(
-            r"<CONVERSATIONSUMMARY>.*?</CONVERSATIONSUMMARY>",
+            r"<CONVERSATIONSUMMARY>.*?(</CONVERSATIONSUMMARY>|$)",
             "",
             output.completion,
             flags=re.DOTALL,

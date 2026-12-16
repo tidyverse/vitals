@@ -114,8 +114,10 @@ access by default, so install anything the agent needs in the image.
 
 \code{posit_assistant()} runs the headless mode of Posit Assistant's
 \href{https://assistant.posit.co/docs/reference/tui/}{\code{pa} command line interface},
-with all tool calls approved. It uses \code{pa} if the sandbox has it on its
-\code{PATH}, and otherwise downloads the latest build once per R session. Builds
+with tool confirmations skipped. It uses \code{pa} if the sandbox has it on its
+\code{PATH}, and otherwise downloads the
+\href{https://assistant.posit.co/downloads/tui/}{latest build} once per R
+session. Builds
 change often, so to use the same one across sessions, install \code{pa} in your
 image:
 

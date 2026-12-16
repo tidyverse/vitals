@@ -17,6 +17,8 @@ download_dir = str(Path(tempfile.gettempdir()) / "vitals-posit-assistant")
 
 BUILDS_URL = "https://assistant.posit.co/builds/tui"
 SANDBOX_DIR = "/var/tmp/vitals-posit-assistant"
+MIN_VERSION = "0.1.0"
+MIN_BUILD_DATE = "2026-12-16"
 
 
 @agent
@@ -39,6 +41,7 @@ def posit_assistant(
         async with sandbox_agent_bridge(state) as bridge:
             sbox = sandbox_env()
             pa = await ensure_pa(sbox, user)
+            await check_pa_version(sbox, pa, user)
             agent_cwd = cwd or await default_cwd(sbox, user)
             if system_prompt:
                 await append_user_memory(sbox, system_prompt, user)
@@ -97,6 +100,28 @@ async def ensure_pa(sbox: SandboxEnvironment, user: str | None) -> str:
             f"Unable to install Posit Assistant in the sandbox: {result.stderr}"
         )
     return binary
+
+
+async def check_pa_version(sbox: SandboxEnvironment, pa: str, user: str | None) -> None:
+    result = await sbox.exec([pa, "--version"], user=user)
+    version = re.search(r"^Posit Assistant TUI v(\d+\.\d+\.\d+)$", result.stdout, re.M)
+    if not result.success or not version:
+        raise RuntimeError(
+            f"Unable to determine the Posit Assistant version from `{pa} --version`: "
+            f"{result.stderr or result.stdout}"
+        )
+
+    # Older dev builds report the same version as the first supported build.
+    build = re.search(r"^Date: +(\d{4}-\d{2}-\d{2})$", result.stdout, re.M)
+    installed = tuple(map(int, version[1].split(".")))
+    minimum = tuple(map(int, MIN_VERSION.split(".")))
+    if installed < minimum or (
+        installed == minimum and (not build or build[1] < MIN_BUILD_DATE)
+    ):
+        raise RuntimeError(
+            f"posit_assistant() requires pa {MIN_VERSION} built on or after {MIN_BUILD_DATE} "
+            f"or a newer version. Update pa in the sandbox. Found:\n{result.stdout}"
+        )
 
 
 async def sandbox_arch(sbox: SandboxEnvironment) -> str:

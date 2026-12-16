@@ -53,8 +53,8 @@
 #' with tool confirmations skipped. It uses `pa` if the sandbox has it on its
 #' `PATH`, and otherwise downloads the
 #' [latest build](https://assistant.posit.co/downloads/tui/) once per R
-#' session. The build must support `-m inspect/anthropic` and accept prompts
-#' on standard input. To use the same build across sessions, install `pa`
+#' session. The solver requires `pa` 0.1.0 built on or after 2026-12-16 or a
+#' newer version. To use the same build across sessions, install `pa`
 #' in your image:
 #'
 #' ```dockerfile

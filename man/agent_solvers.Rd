@@ -117,8 +117,8 @@ access by default, so install anything the agent needs in the image.
 with tool confirmations skipped. It uses \code{pa} if the sandbox has it on its
 \code{PATH}, and otherwise downloads the
 \href{https://assistant.posit.co/downloads/tui/}{latest build} once per R
-session. The build must support \verb{-m inspect/anthropic} and accept prompts
-on standard input. To use the same build across sessions, install \code{pa}
+session. The solver requires \code{pa} 0.1.0 built on or after 2026-12-16 or a
+newer version. To use the same build across sessions, install \code{pa}
 in your image:
 
 \if{html}{\out{<div class="sourceCode dockerfile">}}\preformatted{FROM rocker/r-ver:4.5

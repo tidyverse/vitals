@@ -182,7 +182,7 @@ In this data:
 * Each model answers the same `r n_distinct(are_eval$id)` **questions** in each epoch, for `r nrow(are_eval) / n_distinct(are_eval$LLM)` responses per model.
 * Once the LLM answers a given sample, the answer is assigned one of three qualitative, ordinal **scores**: Incorrect (`I`), Partially correct (`P`), or correct (`C`). We'll denote $Y$ as a discrete random variable representing the scores that take on values $1, 2, \ldots c$ (with $c=3$ here).
 
-A completely balanced data set would contain $p \times n$ rows (and does in our case).
+In a balanced evaluation, each of $p$ models answers all $n$ questions in each of $m$ epochs. Here, that gives us $3 \times 29 \times 3 = 261$ rows.
 
 With this data structure, the `LLM` is the systematic effect in the data on which we would like to make inferences about (i.e., is accuracy better for one LLM, etc.). The samples are the *independent experimental units*; statistically, we believe that the results for sample 1 are independent of sample 2 and so on.
 

@@ -7,7 +7,7 @@ test_that("vitals works with live OpenAI models", {
 
   tsk <- Task$new(
     dataset = tibble::tibble(input = "What's 2+2?", target = "4"),
-    solver = generate(ellmer::chat_openai(model = "gpt-5.4-nano")),
+    solver = generate(ellmer::chat_openai(model = "gpt-6.2-sol")),
     scorer = model_graded_qa()
   )
   tsk$eval()
@@ -55,7 +55,7 @@ test_that("vitals works with live Gemini models", {
 
   tsk <- Task$new(
     dataset = tibble::tibble(input = "What's 2+2?", target = "4"),
-    solver = generate(ellmer::chat_google_gemini(model = "gemini-3.8-flash")),
+    solver = generate(ellmer::chat_google_gemini(model = "gemini-4-neon")),
     scorer = model_graded_qa()
   )
   tsk$eval()

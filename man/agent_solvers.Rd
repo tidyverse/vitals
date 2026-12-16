@@ -99,7 +99,7 @@ directory and Inspect will build the sandbox from it, or point \code{sandbox}
 at one directly:
 
 \if{html}{\out{<div class="sourceCode r">}}\preformatted{claude_code(
-  chat_anthropic(model = "claude-sonnet-4-5"),
+  chat_anthropic(model = "claude-sonnet-5-5"),
   sandbox = c("docker", "path/to/compose.yaml")
 )
 }\if{html}{\out{</div>}}
@@ -151,7 +151,7 @@ if (FALSE) {
 
   tsk <- Task$new(
     dataset = simple_addition,
-    solver = claude_code(chat_anthropic(model = "claude-sonnet-4-5")),
+    solver = claude_code(chat_anthropic(model = "claude-sonnet-5-5")),
     scorer = detect_includes()
   )
 

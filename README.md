@@ -67,7 +67,7 @@ simple_addition <- tibble(
 
 tsk <- Task$new(
   dataset = simple_addition, 
-  solver = generate(chat_claude(model = "claude-sonnet-4-5")), 
+  solver = generate(chat_claude(model = "claude-sonnet-5-5")),
   scorer = model_graded_qa()
 )
 ```
@@ -103,7 +103,7 @@ I wanted to evaluate `chat_openai()` on this task rather than
 
 ``` r
 tsk_openai <- tsk$clone()
-tsk_openai$eval(solver_chat = chat_openai(model = "gpt-4.1"))
+tsk_openai$eval(solver_chat = chat_openai(model = "gpt-6.2-sol"))
 ```
 
 For an applied example, see the “Getting started with vitals” vignette

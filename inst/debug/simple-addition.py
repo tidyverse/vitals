@@ -16,5 +16,5 @@ def simple_addition():
         dataset=dataset,
         solver=generate(),
         scorer=model_graded_qa(),
-        model="anthropic/claude-sonnet-4-20250514",
+        model="anthropic/claude-sonnet-5-5",
     )

@@ -13,4 +13,6 @@ inst/doc
 **/.quarto/
 inst/inspect_ai/
 inst/ellmer
+inst/sandbox/bluffbench/
+inst/sandbox/inspect_ai/
 plans/

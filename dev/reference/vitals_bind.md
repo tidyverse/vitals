@@ -60,15 +60,15 @@ if (!identical(Sys.getenv("ANTHROPIC_API_KEY"), "")) {
   combined <- vitals_bind(model_graded = tsk1, string_detection = tsk2)
 }
 #> ℹ Solving
-#> ✔ Solving [1.1s]
+#> ✔ Solving [1.4s]
 #> 
 #> ℹ Scoring
-#> ✔ Scoring [1.3s]
+#> ✔ Scoring [1.1s]
 #> 
 #> ℹ Solving
-#> ✔ Solving [978ms]
+#> ✔ Solving [1.3s]
 #> 
 #> ℹ Scoring
-#> ✔ Scoring [42ms]
+#> ✔ Scoring [40ms]
 #> 
 ```

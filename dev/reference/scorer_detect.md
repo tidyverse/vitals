@@ -105,9 +105,9 @@ if (!identical(Sys.getenv("ANTHROPIC_API_KEY"), "")) {
   tsk$eval()
 }
 #> ℹ Solving
-#> ✔ Solving [1.2s]
+#> ✔ Solving [1.1s]
 #> 
 #> ℹ Scoring
-#> ✔ Scoring [41ms]
+#> ✔ Scoring [40ms]
 #> 
 ```

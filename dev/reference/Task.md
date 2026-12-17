@@ -519,14 +519,10 @@ if (!identical(Sys.getenv("ANTHROPIC_API_KEY"), "")) {
   vitals_view()
 }
 #> ℹ Solving
-#> [working] (0 + 0) -> 1 -> 1 | ■■■■■■■■■■■■■■■■                  50%
-#> [working] (0 + 0) -> 0 -> 2 | ■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■■  100%
-#> ℹ Solving
-
-#> ✔ Solving [1.9s]
+#> ✔ Solving [2s]
 #> 
 #> ℹ Scoring
-#> ✔ Scoring [1.1s]
+#> ✔ Scoring [934ms]
 #> 
 #> ✔ Inspect Viewer running at: <http://127.0.0.1:9826>
 #> ✔ Inspect Viewer running at: <http://127.0.0.1:15823>

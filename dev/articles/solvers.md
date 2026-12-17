@@ -99,8 +99,8 @@ generate(solver_chat = sonnet$clone())
 #>     list(result = purrr::map_chr(res, function(c) c$last_turn()@text), 
 #>         solver_chat = res)
 #> }
-#> <bytecode: 0x577f661ee058>
-#> <environment: 0x577f661f3650>
+#> <bytecode: 0x6344975a20d8>
+#> <environment: 0x6344975a76d0>
 ```
 
 While, in documentation, I’ve mostly written

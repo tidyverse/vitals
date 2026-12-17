@@ -82,10 +82,10 @@ if (!identical(Sys.getenv("ANTHROPIC_API_KEY"), "")) {
   vitals_bundle(output_dir = output_dir, overwrite = TRUE)
 }
 #> ℹ Solving
-#> ✔ Solving [1.2s]
+#> ✔ Solving [1.1s]
 #> 
 #> ℹ Scoring
-#> ✔ Scoring [1s]
+#> ✔ Scoring [1.2s]
 #> 
-#> ✔ Bundle /tmp/RtmpV9miwh created!
+#> ✔ Bundle /tmp/RtmpPCFUyN created!
 ```

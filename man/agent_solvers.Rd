@@ -4,11 +4,14 @@
 \alias{agent_solvers}
 \alias{claude_code}
 \alias{codex}
+\alias{posit_assistant}
 \title{Coding agents as solvers}
 \usage{
 claude_code(solver_chat = NULL, ..., version = "auto", sandbox = "docker")
 
 codex(solver_chat = NULL, ..., version = "auto", sandbox = "docker")
+
+posit_assistant(solver_chat = NULL, ..., sandbox = "docker")
 }
 \arguments{
 \item{solver_chat}{An ellmer chat object, such as from
@@ -26,14 +29,15 @@ be powered by any of the providers Inspect and ellmer agree on:
 \code{\link[ellmer:chat_openrouter]{ellmer::chat_openrouter()}}, and \code{\link[ellmer:chat_perplexity]{ellmer::chat_perplexity()}}.}
 
 \item{...}{Additional named arguments, routed by name to either the
-inspect_swe agent—e.g. \code{system_prompt}, \code{disallowed_tools}, \code{cwd}, or
-\code{env}, documented in
-\href{https://meridianlabs-ai.github.io/inspect_swe/reference/}{inspect_swe's reference}—or
-to Python Inspect's \code{eval()}, e.g. \code{max_samples}, \code{max_sandboxes},
-\code{time_limit}, or \code{token_limit}. (\code{epochs} is the exception: pass it to
-\link{Task}'s \verb{$eval()} method as usual.)}
+agent—e.g. \code{system_prompt}, \code{disallowed_tools}, \code{cwd}, or \code{env}, documented
+in \href{https://meridianlabs-ai.github.io/inspect_swe/reference/}{inspect_swe's reference}
+and, for \code{posit_assistant()}, in the section below—or to Python Inspect's
+\code{eval()}, e.g. \code{max_samples}, \code{max_sandboxes}, \code{time_limit}, or
+\code{token_limit}. (\code{epochs} is the exception: pass it to \link{Task}'s \verb{$eval()}
+method as usual.)}
 
-\item{version}{A string specifying the agent CLI version to use.
+\item{version}{For \code{claude_code()} and \code{codex()}, a string specifying the
+agent CLI version to use.
 \code{"auto"} (the default) uses a version already installed in the sandbox,
 falling back to the current stable (Claude Code) or latest (Codex)
 release. Pass a specific version (e.g. \code{"2.1.37"}) for reproducibility.}
@@ -57,16 +61,18 @@ not in \link{Task}'s \verb{$token_usage()} method, which only reflects API calls
 made through ellmer in the current R session.
 }
 \description{
-\code{claude_code()} and \code{codex()} are solvers that evaluate the Claude Code
-and Codex coding agents on your dataset, allowing you to compare
-off-the-shelf agent harnesses against your own with the same scorer.
+\code{claude_code()}, \code{codex()}, and \code{posit_assistant()} are solvers that
+evaluate the Claude Code, Codex, and
+\href{https://assistant.posit.co/}{Posit Assistant} coding agents on your
+dataset, allowing you to compare off-the-shelf agent harnesses against
+your own with the same scorer.
 
-These solvers bridge to Python Inspect's
-\href{https://meridianlabs-ai.github.io/inspect_swe/}{inspect_swe} package,
-which runs the agent's command line interface in a Docker sandbox and
-proxies its model calls. The agent's transcript is then read back into
-ellmer Chat objects so that scoring and logging work exactly as they do
-for any other solver.
+These solvers bridge to Python Inspect, which runs the agent's command
+line interface in a Docker sandbox and proxies its model calls. Claude Code
+and Codex are set up by Inspect's
+\href{https://meridianlabs-ai.github.io/inspect_swe/}{inspect_swe} package. The
+agent's transcript is then read back into ellmer Chat objects so that
+scoring and logging work exactly as they do for any other solver.
 }
 \section{Requirements}{
 
@@ -100,7 +106,37 @@ at one directly:
 
 See Inspect's
 \href{https://inspect.aisi.org.uk/sandboxing.html}{sandboxing documentation}
-for the configuration these files support.
+for the configuration these files support. The sandbox has no network
+access by default, so install anything the agent needs in the image.
+}
+
+\section{Posit Assistant}{
+
+\code{posit_assistant()} runs the headless mode of Posit Assistant's
+\href{https://assistant.posit.co/docs/reference/tui/}{\code{pa} command line interface},
+with tool confirmations skipped. It uses \code{pa} if the sandbox has it on its
+\code{PATH}, and otherwise downloads the
+\href{https://assistant.posit.co/downloads/tui/}{latest build} once per R
+session. The solver requires \code{pa} 0.1.0 built on or after 2026-12-16 or a
+newer version. To use the same build across sessions, install \code{pa}
+in your image:
+
+\if{html}{\out{<div class="sourceCode dockerfile">}}\preformatted{FROM rocker/r-ver:4.5
+RUN apt-get update && apt-get install -y curl && \\
+  curl -fsSL https://assistant.posit.co/builds/install-tui.sh | bash
+}\if{html}{\out{</div>}}
+
+Inspect's default image has Python but not R, so evaluating Posit
+Assistant on R tasks needs an image with R, like the one above.
+
+Posit Assistant sees the model as \code{inspect}, so its prompt and tools may
+differ from those it uses when connected directly to the same model.
+
+The agent accepts \code{system_prompt}, \code{cwd}, \code{env}, and \code{user} in \code{...}.
+Posit Assistant has no option to extend its system prompt, so
+\code{system_prompt} (which defaults to the chat's system prompt) is appended to
+the sandbox user's \href{https://assistant.posit.co/docs/features/memory/}{memory file},
+\verb{~/.posit/assistant/AGENTS.md}.
 }
 
 \examples{

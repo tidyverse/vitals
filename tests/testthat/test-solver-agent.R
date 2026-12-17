@@ -27,6 +27,29 @@ test_that("claude_code returns a solver function", {
   expect_equal(names(formals(solver)), c("inputs", "...", "solver_chat"))
 })
 
+test_that("posit_assistant returns a solver function", {
+  solver <- posit_assistant(mock_chat_template())
+  expect_true(is.function(solver))
+  expect_equal(names(formals(solver)), c("inputs", "...", "solver_chat"))
+
+  expect_snapshot(error = TRUE, posit_assistant(mock_chat_template(), "boop"))
+
+  # passed along, so that it errors as an unknown argument at solve time
+  solver <- posit_assistant(mock_chat_template(), version = "1.0")
+  expect_equal(environment(solver)$args, list(version = "1.0"))
+})
+
+test_that("posit_assistant can't set a system prompt in a local sandbox", {
+  expect_snapshot(
+    error = TRUE,
+    check_posit_assistant_sandbox(list(system_prompt = "Be terse."), "local")
+  )
+  expect_no_error(
+    check_posit_assistant_sandbox(list(system_prompt = "Be terse."), "docker")
+  )
+  expect_no_error(check_posit_assistant_sandbox(list(), "local"))
+})
+
 test_that("import_inspect_log reconstructs solved samples", {
   res <- import_inspect_log(
     example_claude_code_log(),
@@ -226,6 +249,31 @@ test_that("claude_code end to end", {
 
   samples <- tsk$get_samples()
   expect_equal(samples$score, factor("C", levels = c("I", "C")))
+  expect_valid_log(tsk$log())
+})
+
+test_that("posit_assistant end to end", {
+  skip_if(Sys.getenv("VITALS_TEST_AGENT_SOLVERS") == "")
+  skip_if_not_installed("reticulate")
+  skip_if(Sys.which("docker") == "")
+  skip_if(Sys.getenv("ANTHROPIC_API_KEY") == "")
+
+  tsk <- Task$new(
+    dataset = tibble::tibble(
+      input = "What is the capital of France? Reply with just the city name.",
+      target = "Paris"
+    ),
+    solver = posit_assistant(
+      ellmer::chat_anthropic(model = "claude-haiku-4-5-20251001")
+    ),
+    scorer = detect_exact(),
+    dir = withr::local_tempdir()
+  )
+
+  tsk$eval(view = FALSE)
+
+  samples <- tsk$get_samples()
+  expect_equal(as.character(samples$score), "C")
   expect_valid_log(tsk$log())
 })
 

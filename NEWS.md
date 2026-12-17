@@ -1,5 +1,8 @@
 # vitals (development version)
 
+* New `posit_assistant()` solver evaluates the Posit Assistant coding agent
+  on a task's dataset, alongside `claude_code()` and `codex()` (#230).
+
 # vitals 0.4.1
 
 * Addresses test failures with the newly released ellmer 0.5.1.

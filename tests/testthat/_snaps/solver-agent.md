@@ -39,6 +39,23 @@
       ! `solver_chat` can't have tools registered.
       i The agent runs in a sandbox with its own tools; tools registered with ellmer aren't available to it.
 
+# posit_assistant returns a solver function
+
+    Code
+      posit_assistant(mock_chat_template(), "boop")
+    Condition
+      Error in `posit_assistant()`:
+      ! All arguments in `...` must be named.
+
+# posit_assistant can't set a system prompt in a local sandbox
+
+    Code
+      check_posit_assistant_sandbox(list(system_prompt = "Be terse."), "local")
+    Condition
+      Error:
+      ! `posit_assistant()` can't set a system prompt in a "local" sandbox.
+      i Use a Docker sandbox, or don't set a system prompt on `solver_chat` or in `...`.
+
 # import_inspect_log errors informatively on failed evals
 
     Code
@@ -104,7 +121,7 @@
     Condition
       Error:
       ! `not_an_argument` is not an argument of the agent or of Python Inspect's `eval()`.
-      i See <https://meridianlabs-ai.github.io/inspect_swe/reference/> for the agent's arguments.
+      i See `?vitals::agent_solvers` for the agent's arguments.
 
 # with_chat_args errors on params Inspect can't pass along
 

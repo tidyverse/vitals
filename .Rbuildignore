@@ -33,3 +33,4 @@ inst/inspect_ai
 inst/ellmer
 inst/debug
 plans/
+^inst/python/__pycache__$

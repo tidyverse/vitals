@@ -1,16 +1,18 @@
 #' Coding agents as solvers
 #'
 #' @description
-#' `claude_code()` and `codex()` are solvers that evaluate the Claude Code
-#' and Codex coding agents on your dataset, allowing you to compare
-#' off-the-shelf agent harnesses against your own with the same scorer.
+#' `claude_code()`, `codex()`, and `posit_assistant()` are solvers that
+#' evaluate the Claude Code, Codex, and
+#' [Posit Assistant](https://assistant.posit.co/) coding agents on your
+#' dataset, allowing you to compare off-the-shelf agent harnesses against
+#' your own with the same scorer.
 #'
-#' These solvers bridge to Python Inspect's
-#' [inspect_swe](https://meridianlabs-ai.github.io/inspect_swe/) package,
-#' which runs the agent's command line interface in a Docker sandbox and
-#' proxies its model calls. The agent's transcript is then read back into
-#' ellmer Chat objects so that scoring and logging work exactly as they do
-#' for any other solver.
+#' These solvers bridge to Python Inspect, which runs the agent's command
+#' line interface in a Docker sandbox and proxies its model calls. Claude Code
+#' and Codex are set up by Inspect's
+#' [inspect_swe](https://meridianlabs-ai.github.io/inspect_swe/) package. The
+#' agent's transcript is then read back into ellmer Chat objects so that
+#' scoring and logging work exactly as they do for any other solver.
 #'
 #' @section Requirements:
 #' These solvers require the reticulate package and a running Docker daemon
@@ -42,7 +44,36 @@
 #'
 #' See Inspect's
 #' [sandboxing documentation](https://inspect.aisi.org.uk/sandboxing.html)
-#' for the configuration these files support.
+#' for the configuration these files support. The sandbox has no network
+#' access by default, so install anything the agent needs in the image.
+#'
+#' @section Posit Assistant:
+#' `posit_assistant()` runs the headless mode of Posit Assistant's
+#' [`pa` command line interface](https://assistant.posit.co/docs/reference/tui/),
+#' with tool confirmations skipped. It uses `pa` if the sandbox has it on its
+#' `PATH`, and otherwise downloads the
+#' [latest build](https://assistant.posit.co/downloads/tui/) once per R
+#' session. The solver requires `pa` 0.1.0 built on or after 2026-12-16 or a
+#' newer version. To use the same build across sessions, install `pa`
+#' in your image:
+#'
+#' ```dockerfile
+#' FROM rocker/r-ver:4.5
+#' RUN apt-get update && apt-get install -y curl && \
+#'   curl -fsSL https://assistant.posit.co/builds/install-tui.sh | bash
+#' ```
+#'
+#' Inspect's default image has Python but not R, so evaluating Posit
+#' Assistant on R tasks needs an image with R, like the one above.
+#'
+#' Posit Assistant sees the model as `inspect`, so its prompt and tools may
+#' differ from those it uses when connected directly to the same model.
+#'
+#' The agent accepts `system_prompt`, `cwd`, `env`, and `user` in `...`.
+#' Posit Assistant has no option to extend its system prompt, so
+#' `system_prompt` (which defaults to the chat's system prompt) is appended to
+#' the sandbox user's [memory file](https://assistant.posit.co/docs/features/memory/),
+#' `~/.posit/assistant/AGENTS.md`.
 #'
 #' @param solver_chat An ellmer chat object, such as from
 #' [ellmer::chat_anthropic()], or a zero-argument function that returns one.
@@ -58,13 +89,14 @@
 #' [ellmer::chat_mistral()], [ellmer::chat_ollama()],
 #' [ellmer::chat_openrouter()], and [ellmer::chat_perplexity()].
 #' @param ... Additional named arguments, routed by name to either the
-#' inspect_swe agent—e.g. `system_prompt`, `disallowed_tools`, `cwd`, or
-#' `env`, documented in
-#' [inspect_swe's reference](https://meridianlabs-ai.github.io/inspect_swe/reference/)—or
-#' to Python Inspect's `eval()`, e.g. `max_samples`, `max_sandboxes`,
-#' `time_limit`, or `token_limit`. (`epochs` is the exception: pass it to
-#' [Task]'s `$eval()` method as usual.)
-#' @param version A string specifying the agent CLI version to use.
+#' agent—e.g. `system_prompt`, `disallowed_tools`, `cwd`, or `env`, documented
+#' in [inspect_swe's reference](https://meridianlabs-ai.github.io/inspect_swe/reference/)
+#' and, for `posit_assistant()`, in the section below—or to Python Inspect's
+#' `eval()`, e.g. `max_samples`, `max_sandboxes`, `time_limit`, or
+#' `token_limit`. (`epochs` is the exception: pass it to [Task]'s `$eval()`
+#' method as usual.)
+#' @param version For `claude_code()` and `codex()`, a string specifying the
+#' agent CLI version to use.
 #' `"auto"` (the default) uses a version already installed in the sandbox,
 #' falling back to the current stable (Claude Code) or latest (Codex)
 #' release. Pass a specific version (e.g. `"2.1.37"`) for reproducibility.
@@ -141,6 +173,19 @@ codex <- function(
   )
 }
 
+#' @rdname agent_solvers
+#' @export
+posit_assistant <- function(solver_chat = NULL, ..., sandbox = "docker") {
+  agent_solver(
+    agent = "posit_assistant",
+    bridge_package = "anthropic",
+    solver_chat = solver_chat,
+    args = list2(...),
+    version = NULL,
+    sandbox = sandbox
+  )
+}
+
 agent_solver <- function(
   agent,
   bridge_package,
@@ -150,11 +195,13 @@ agent_solver <- function(
   sandbox,
   call = rlang::caller_env()
 ) {
-  check_string(version, call = call)
   check_sandbox(sandbox, call = call)
   check_agent_dots(args, call = call)
 
-  args$version <- version
+  if (!is.null(version)) {
+    check_string(version, call = call)
+    args$version <- version
+  }
   chat <- solver_chat
 
   function(inputs, ..., solver_chat = chat) {
@@ -214,7 +261,7 @@ solve_with_inspect_agent <- function(
   )
   inspect <- imports$inspect
   inspect_dataset <- imports$inspect_dataset
-  agent_fn <- reticulate::py_get_attr(imports$inspect_swe, agent)
+  agent_fn <- inspect_agent(agent, imports$inspect_swe)
 
   config_names <- py_generate_config_names()
   eval_params <- py_argument_names(inspect$eval)
@@ -225,6 +272,9 @@ solve_with_inspect_agent <- function(
     call = call
   )
   args <- with_chat_args(args, chat, config_names = config_names, call = call)
+  if (identical(agent, "posit_assistant")) {
+    check_posit_assistant_sandbox(args$agent, sandbox, call = call)
+  }
 
   inputs <- purrr::map_chr(as.list(inputs), input_string)
   samples <- purrr::imap(
@@ -615,6 +665,28 @@ check_sandbox <- function(sandbox, call = rlang::caller_env()) {
   invisible()
 }
 
+# the system prompt goes in the sandbox user's memory file, which, outside of
+# a container, is the user's own
+check_posit_assistant_sandbox <- function(
+  agent_args,
+  sandbox,
+  call = rlang::caller_env()
+) {
+  if (identical(sandbox[[1]], "local") && !is.null(agent_args$system_prompt)) {
+    cli::cli_abort(
+      c(
+        "{.fun posit_assistant} can't set a system prompt in a
+         {.val local} sandbox.",
+        i = "Use a Docker sandbox, or don't set a system prompt on
+             {.arg solver_chat} or in {.arg ...}."
+      ),
+      call = call
+    )
+  }
+
+  invisible()
+}
+
 check_agent_dots <- function(args, call = rlang::caller_env()) {
   if (length(args) > 0 && !is_named(args)) {
     cli::cli_abort(
@@ -674,8 +746,7 @@ split_agent_args <- function(args, agent_params, eval_params, call) {
       c(
         "{.arg {unknown}} {?is/are} not {?an argument/arguments} of the agent
          or of Python Inspect's {.fun eval}.",
-        i = "See {.url https://meridianlabs-ai.github.io/inspect_swe/reference/}
-             for the agent's arguments."
+        i = "See {.topic vitals::agent_solvers} for the agent's arguments."
       ),
       call = call
     )
@@ -703,6 +774,19 @@ py_argument_names <- function(fn) {
 py_generate_config_names <- function() {
   config <- reticulate::import("inspect_ai.model")$GenerateConfig
   reticulate::import_builtins()$list(config$model_fields)
+}
+
+inspect_agent <- function(agent, inspect_swe) {
+  if (!identical(agent, "posit_assistant")) {
+    return(reticulate::py_get_attr(inspect_swe, agent))
+  }
+
+  module <- reticulate::import_from_path(
+    "vitals_posit_assistant",
+    path = system.file("python", package = "vitals")
+  )
+  module$download_dir <- file.path(tempdir(), "posit-assistant")
+  module$posit_assistant
 }
 
 inspect_sandbox <- function(sandbox) {

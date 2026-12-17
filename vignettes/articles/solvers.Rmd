@@ -290,7 +290,7 @@ If we had evaluated this model across multiple epochs, the question ID could bec
 
 ## Evaluating coding agents
 
-The solvers above are harnesses you assemble yourself with ellmer. To see how an off-the-shelf coding agent stacks up on the same problems, vitals provides the solvers `claude_code()` and `codex()`, which evaluate the Claude Code and Codex agents on a task's dataset:
+The solvers above are harnesses you assemble yourself with ellmer. To see how an off-the-shelf coding agent stacks up on the same problems, vitals provides the solvers `claude_code()`, `codex()`, and `posit_assistant()`, which evaluate the Claude Code, Codex, and Posit Assistant agents on a task's dataset:
 
 ```{r}
 #| label: are-claude-code
@@ -307,7 +307,7 @@ are_claude_code$eval()
 
 These solvers run the agent's command line interface in a Docker sandbox via Python Inspect (resolved automatically with reticulate—you'll need the reticulate package installed and a running Docker daemon). The agent's transcript is read back into ellmer Chat objects and logged as usual.
 
-Each sample gets its own throwaway container, built from Inspect's default image unless you supply a `Dockerfile` or `compose.yaml`. For a dataset like `are`, whose questions are self-contained, that empty workspace is all the agent needs; to evaluate an agent on a repository, build the repository into the image. The agent starts in the image's working directory, so it's already in the repository if the image sets `WORKDIR` there; otherwise, point it at the repository with `claude_code(cwd = "/path/to/repo")`.
+Each sample gets its own throwaway container, built from Inspect's default image unless you supply a `Dockerfile` or `compose.yaml`. For a dataset like `are`, whose questions are self-contained, that empty workspace is all the agent needs; to evaluate an agent on a repository, build the repository into the image. The agent starts in the image's working directory, so it's already in the repository if the image sets `WORKDIR` there; otherwise, point it at the repository with `claude_code(cwd = "/path/to/repo")`. Inspect's default image doesn't include R, so to give Posit Assistant R to work with, build an image with R in it; `?agent_solvers` has an example.
 
 Since these are ordinary solvers, the same R scorer grades both your harness and the agent, and results compare directly:
 
